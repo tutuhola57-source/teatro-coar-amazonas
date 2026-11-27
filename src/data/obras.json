@@ -12,6 +12,39 @@
   },
   "obras": [
     {
+      "id": "repaso-de-prueba-1",
+      "titulo": "1. ¿Qué analizar en prueba 1?",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2026",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "135 min",
+      "sinopsis": "los estudiantes que adquieren mejores puntajes son aquellos que son capaces de plantear una afirmación, explicar la idea principal(aquí demuestra interpretación), ellos también seleccionan evidencias relevantes, realizan la conexión eficaz con la afirmación, y realizan una conclusión parcial expresando sus argumentos sobre las decisiones del autor, su eficacia o efecto sobre el texto y/o lector-VALORACIÓN.",
+      "portada": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+      "fotos_escena": [
+        "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+        "https://images.unsplash.com/photo-1469488865564-c2de10f69f96?auto=format&fit=crop&w=1000&q=80",
+        "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80"
+      ],
+      "pdf_libreto": "libretos/repaso-de-prueba-1.pdf",
+      "pdf_tamano": "Libreto PDF (2.0 MB)",
+      "reparto": [
+        {
+          "personaje": "Rol Principal 1",
+          "actor": "Elenco COAR Amazonas"
+        },
+        {
+          "personaje": "Rol Principal 2",
+          "actor": "Elenco COAR Amazonas"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
