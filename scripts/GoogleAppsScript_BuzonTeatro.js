@@ -174,10 +174,8 @@ function procesarNuevasPublicacionesDrive(folderNuevos, folderPublicados) {
     const subidaOk = subirArchivoAGitHub(gitHubFilePath, blob, "feat(libretos): auto-upload " + fileName + " from Drive Buzon");
 
     if (subidaOk) {
-      // 2. Enviar evento de publicación a GitHub Actions
-      enviarDispatchAGitHub("drive_publish", { filename: fileName, slug: slug });
-
-      // 3. Mover archivo a carpeta de publicados
+      // Nota: subirArchivoAGitHub ya realiza un commit en 'main' y dispara GitHub Actions automáticamente.
+      // 2. Mover archivo a carpeta de publicados
       file.moveTo(folderPublicados);
 
       // 4. Crear recibo de publicación en Drive
