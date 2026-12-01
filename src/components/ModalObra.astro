@@ -3,6 +3,7 @@
 <!-- Modal Backdrop -->
 <div
   id="obra-modal"
+  data-base={import.meta.env.BASE_URL}
   class="fixed inset-0 z-50 hidden bg-stage-950/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
   role="dialog"
   aria-modal="true"
@@ -32,6 +33,12 @@
   const modalBody = document.getElementById('modal-body');
   const closeBtn = document.getElementById('modal-close-btn');
   const openButtons = document.querySelectorAll('.open-modal-btn');
+  const baseUrl = modal?.getAttribute('data-base') || '/';
+
+  function resolveAsset(path: string) {
+    if (!path) return '';
+    return path.startsWith('http') ? path : `${baseUrl}${path.replace(/^\/+/, '')}`;
+  }
 
   function openModal(obraData: any) {
     if (!modal || !modalBody) return;
@@ -39,7 +46,7 @@
     modalBody.innerHTML = `
       <!-- Header Banner / Photos Carousel -->
       <div class="relative h-72 sm:h-80 bg-stage-950">
-        <img src="${obraData.portada}" alt="${obraData.titulo}" class="w-full h-full object-cover" />
+        <img src="${resolveAsset(obraData.portada)}" alt="${obraData.titulo}" class="w-full h-full object-cover" />
         <div class="absolute inset-0 bg-gradient-to-t from-stage-900 via-stage-900/40 to-transparent"></div>
         <div class="absolute bottom-6 left-6 right-6">
           <div class="flex flex-wrap gap-2 mb-2">
@@ -87,7 +94,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             ${obraData.fotos_escena.map((f: string, i: number) => `
               <div class="h-28 rounded-xl overflow-hidden border border-stage-700/60 bg-stage-950">
-                <img src="${f}" alt="Foto escena ${i+1}" class="w-full h-full object-cover hover:scale-105 transition duration-300" />
+                <img src="${resolveAsset(f)}" alt="Foto escena ${i+1}" class="w-full h-full object-cover hover:scale-105 transition duration-300" />
               </div>
             `).join('')}
           </div>

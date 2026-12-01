@@ -1,6 +1,10 @@
 ---
 import teatroData from '../data/obras.json';
 const { obras } = teatroData;
+const resolveAsset = (path: string) =>
+  path && path.startsWith('http')
+    ? path
+    : `${import.meta.env.BASE_URL}${(path || '').replace(/^\/+/, '')}`;
 ---
 
 <section id="obras" class="py-16 bg-stage-900/60 border-t border-b border-stage-800/60">
@@ -60,7 +64,7 @@ const { obras } = teatroData;
           <!-- Play Cover / Photo -->
           <div class="relative h-60 overflow-hidden bg-stage-950">
             <img
-              src={obra.portada}
+              src={resolveAsset(obra.portada)}
               alt={obra.titulo}
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100"
               loading="lazy"
