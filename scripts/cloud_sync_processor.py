@@ -487,8 +487,9 @@ def main():
     changed = False
 
     if args.baja:
-        if ejecutar_baja(args.baja, data):
-            changed = True
+        for t in [x.strip() for x in args.baja.split(",") if x.strip()]:
+            if ejecutar_baja(t, data):
+                changed = True
 
     if args.index_file:
         target = LIBRETOS_DIR / args.index_file

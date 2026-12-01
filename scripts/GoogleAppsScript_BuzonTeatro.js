@@ -95,6 +95,7 @@ function sincronizarBuzonTeatro() {
 function procesarBajasDrive(folderBajas) {
   const files = folderBajas.getFiles();
   let subfolderHistorial = null;
+  const targetsToBaja = [];
 
   while (files.hasNext()) {
     const file = files.next();
@@ -112,8 +113,7 @@ function procesarBajasDrive(folderBajas) {
     const baseName = fileName.replace(/\.[^/.]+$/, "");
     const cleanTarget = baseName.replace(/^(baja|eliminar|quitar)[\-_\s]*/i, "").trim();
     const targetSlug = cleanSlug(cleanTarget);
-
-    enviarDispatchAGitHub("drive_baja", { baja_target: targetSlug });
+    targetsToBaja.push(targetSlug);
 
     if (!subfolderHistorial) {
       subfolderHistorial = obtenerOCrearSubcarpeta(folderBajas, "Historial_Bajas");
@@ -137,6 +137,10 @@ function procesarBajasDrive(folderBajas) {
 
     folderBajas.createFile("RECIBO_BAJA_" + targetSlug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
     Logger.log("✔ Recibo de baja emitido para: " + targetSlug);
+  }
+
+  if (targetsToBaja.length > 0) {
+    enviarDispatchAGitHub("drive_baja", { baja_target: targetsToBaja.join(",") });
   }
 }
 
