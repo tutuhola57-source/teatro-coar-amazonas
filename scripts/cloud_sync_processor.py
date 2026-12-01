@@ -165,7 +165,7 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
     # 5. Detección de Personajes / Reparto
     reparto = []
     m_reparto_block = re.search(
-        r'(?:PERSONAJES|REPARTO|PARTITURAS? VOCALES?|DRAMATIS PERSONAE)[\s\S]*?(?=(?:ACTO|ESCENA|UNIVERSO|PAUTA|GUION|\n\n\n))',
+        r'(?:PERSONAJES|REPARTO|PARTITURAS? VOCALES?|DRAMATIS PERSONAE)[\s\S]*?(?=(?:\n\s*(?:ACTO|ESCENA|UNIVERSO|PAUTA|GUION)\b|\n\n\n|$))',
         first_pages_text,
         re.IGNORECASE
     )
@@ -192,7 +192,7 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
         ]
 
     # 6. Sinopsis argumental
-    m_sin = re.search(r'(?:SINOPSIS|ARGUMENTO|RESUMEN):\s*([^\n\r]+(?:\n[^\n\r]+){1,3})', first_pages_text, re.IGNORECASE)
+    m_sin = re.search(r'(?:SINOPSIS|ARGUMENTO|RESUMEN):\s*([\s\S]*?)(?=\n\s*(?:PERSONAJES|REPARTO|ACTO|ESCENA|GÉNERO|DURACIÓN)\b|\n\n)', first_pages_text, re.IGNORECASE)
     if m_sin:
         sinopsis = " ".join(m_sin.group(1).split())
     else:
