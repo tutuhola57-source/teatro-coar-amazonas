@@ -12,39 +12,6 @@
   },
   "obras": [
     {
-      "id": "prueba-el-eco-andino",
-      "titulo": "El Eco Andino",
-      "autor": "Elenco Experimental  COAR Amazonas",
-      "anio": "2026",
-      "grado": "5.° grado",
-      "genero": "Drama Escénico",
-      "duracion": "30 min",
-      "sinopsis": "Obra de prueba automatizada sobre la memoria oral de los estudiantes en Chachapoyas y la fuerza del escenario. PERSONAJES: - LUCÍA: Narradora principal de 5.° grado - MATEO: Director de escena del internado",
-      "portada": "img/obras/prueba-el-eco-andino.jpg",
-      "fotos_escena": [
-        "img/obras/prueba-el-eco-andino.jpg",
-        "img/obras/prueba-el-eco-andino-1.jpg",
-        "img/obras/prueba-el-eco-andino-2.jpg"
-      ],
-      "pdf_libreto": "libretos/prueba-el-eco-andino.pdf",
-      "pdf_tamano": "Libreto PDF (2 KB)",
-      "reparto": [
-        {
-          "personaje": "Lucía",
-          "actor": "Narradora principal de 5.° grado"
-        },
-        {
-          "personaje": "Mateo",
-          "actor": "Director de"
-        }
-      ],
-      "ficha_tecnica": {
-        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
-        "luces": "Esquema escolar de reflectores y contraluces",
-        "sonido": "Efectos sonoros y musicalización de escena"
-      }
-    },
-    {
       "id": "repaso-de-prueba-1",
       "titulo": "1. ¿Qué analizar en prueba 1?",
       "autor": "Elenco de Teatro • COAR Amazonas",
