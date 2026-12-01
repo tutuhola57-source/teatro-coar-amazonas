@@ -20,11 +20,11 @@
       "genero": "Drama Escénico",
       "duracion": "30 min",
       "sinopsis": "Obra de prueba automatizada sobre la memoria oral de los estudiantes en Chachapoyas y la fuerza del escenario. PERSONAJES: - LUCÍA: Narradora principal de 5.° grado - MATEO: Director de escena del internado",
-      "portada": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+      "portada": "img/obras/prueba-el-eco-andino.jpg",
       "fotos_escena": [
-        "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1469488865564-c2de10f69f96?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80"
+        "img/obras/prueba-el-eco-andino.jpg",
+        "img/obras/prueba-el-eco-andino-1.jpg",
+        "img/obras/prueba-el-eco-andino-2.jpg"
       ],
       "pdf_libreto": "libretos/prueba-el-eco-andino.pdf",
       "pdf_tamano": "Libreto PDF (2 KB)",
@@ -318,6 +318,12 @@
     }
   ],
   "integrantes_historicos": [
+    {
+      "nombre": "Elenco Promoción 2027",
+      "periodo": "2027",
+      "descripcion": "Promoción 2027 (Prueba E2E): Elenco experimental enfocado en dramaturgia andina-amazónica y montaje coral.",
+      "foto": "img/promos/2027.jpg"
+    },
     {
       "nombre": "Elenco Promoción 2026 (4.° Grado)",
       "periodo": "2025 - Presente",
