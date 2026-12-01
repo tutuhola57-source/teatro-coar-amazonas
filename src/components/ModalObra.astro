@@ -108,14 +108,14 @@
           </div>
 
           <a
-            href="#libretos"
-            onclick="document.getElementById('obra-modal').classList.add('hidden')"
+            href="${resolveAsset(obraData.pdf_libreto && obraData.pdf_libreto !== '#' ? obraData.pdf_libreto : `libretos/${obraData.id}.pdf`)}"
+            download="${obraData.titulo.replace(/[^a-zA-Z0-9]/g, '_')}_Libreto_COAR.pdf"
             class="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-theatre-gold to-yellow-600 text-stage-950 hover:brightness-110 shadow-lg shadow-theatre-gold/20 flex items-center justify-center gap-2 transition"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
             </svg>
-            Ir al Libreto PDF (${obraData.pdf_tamano})
+            Descargar Libreto PDF (${obraData.pdf_tamano})
           </a>
         </div>
       </div>

@@ -1,13 +1,36 @@
 ---
+const base = import.meta.env.BASE_URL;
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+
+const normalize = (route: string) => {
+  const full = `${base}${route}`.replace(/\/+$/, '') || '/';
+  return full;
+};
+
+const isActive = (route: string) => {
+  const target = normalize(route);
+  if (route === '') {
+    return currentPath === target || currentPath === base.replace(/\/+$/, '');
+  }
+  return currentPath === target;
+};
+
+const navItems = [
+  { label: 'Inicio', route: '' },
+  { label: 'Dirección', route: 'direccion' },
+  { label: 'Obras', route: 'obras' },
+  { label: 'Libretos PDF', route: 'libretos' },
+  { label: 'Elenco', route: 'elenco' },
+];
 ---
 <header class="sticky top-0 z-40 backdrop-blur-md bg-stage-950/95 border-b border-stage-700/50">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-20">
       <!-- Logo + School Title -->
-      <a href="#" class="flex items-center gap-3.5 group">
+      <a href={base} class="flex items-center gap-3.5 group">
         <div class="relative w-12 h-12 flex-shrink-0 rounded-full p-0.5 bg-gradient-to-br from-theatre-gold to-yellow-600 shadow-md shadow-theatre-gold/20 group-hover:scale-105 transition-transform duration-300">
           <img
-            src={`${import.meta.env.BASE_URL}coar-logo.png`}
+            src={`${base}coar-logo.png`}
             alt="Escudo COAR"
             class="w-full h-full object-contain rounded-full bg-stage-900"
           />
@@ -22,32 +45,26 @@
         </div>
       </a>
 
-      <!-- Desktop Navigation (Maritza Valle Style: clean horizontal list with golden active accents) -->
+      <!-- Desktop Navigation -->
       <nav class="hidden lg:flex items-center gap-7 text-xs font-semibold tracking-wider uppercase">
-        <a href="#inicio" class="text-theatre-gold border-b-2 border-theatre-gold pb-1 transition-colors">
-          Inicio
-        </a>
-        <a href="#direccion" class="text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all">
-          Dirección
-        </a>
-        <a href="#obras" class="text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all">
-          Obras
-        </a>
-        <a href="#libretos" class="text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all">
-          Libretos PDF
-        </a>
-        <a href="#elenco" class="text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all">
-          Elenco
-        </a>
-        <a href="#contacto" class="text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all">
-          Contacto
-        </a>
+        {navItems.map((item) => (
+          <a
+            href={`${base}${item.route}`}
+            class={
+              isActive(item.route)
+                ? 'text-theatre-gold border-b-2 border-theatre-gold pb-1 transition-colors'
+                : 'text-slate-300 hover:text-theatre-gold hover:border-b-2 hover:border-theatre-gold/60 pb-1 transition-all'
+            }
+          >
+            {item.label}
+          </a>
+        ))}
       </nav>
 
       <!-- Action Button -->
       <div class="hidden sm:flex items-center gap-3">
         <a
-          href="#libretos"
+          href={`${base}libretos`}
           class="px-4 py-2 rounded-lg text-xs font-semibold tracking-wide uppercase bg-gradient-to-r from-theatre-gold to-yellow-600 text-stage-950 hover:brightness-110 shadow-md shadow-theatre-gold/20 transition-all"
         >
           Descargar Libretos
@@ -72,12 +89,18 @@
 
   <!-- Mobile Dropdown -->
   <div id="mobile-menu" class="hidden lg:hidden border-t border-stage-850 bg-stage-950/95 px-4 pt-3 pb-5 space-y-3">
-    <a href="#inicio" class="block text-sm font-medium text-theatre-gold py-1">Inicio</a>
-    <a href="#direccion" class="block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1">Dirección</a>
-    <a href="#obras" class="block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1">Obras</a>
-    <a href="#libretos" class="block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1">Libretos PDF</a>
-    <a href="#elenco" class="block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1">Elenco</a>
-    <a href="#contacto" class="block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1">Contacto</a>
+    {navItems.map((item) => (
+      <a
+        href={`${base}${item.route}`}
+        class={
+          isActive(item.route)
+            ? 'block text-sm font-semibold text-theatre-gold py-1'
+            : 'block text-sm font-medium text-slate-300 hover:text-theatre-gold py-1'
+        }
+      >
+        {item.label}
+      </a>
+    ))}
   </div>
 </header>
 

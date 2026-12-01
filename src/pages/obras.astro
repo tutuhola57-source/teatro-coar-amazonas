@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import ObrasCatalogo from '../components/ObrasCatalogo.astro';
+import ModalObra from '../components/ModalObra.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Layout
+  title="Obras Representadas | Teatro COAR Amazonas"
+  description="Catálogo histórico de montajes teatrales representados por el Elenco del COAR Amazonas."
+>
+  <Header />
+  <main class="flex-1">
+    <ObrasCatalogo />
+  </main>
+  <Footer />
+  <ModalObra />
+</Layout>
