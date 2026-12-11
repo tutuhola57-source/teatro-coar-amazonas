@@ -19,7 +19,9 @@ Capabilities:
 
 import sys
 import re
+import io
 import json
+import hashlib
 import argparse
 from pathlib import Path
 from datetime import datetime
@@ -215,6 +217,10 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
     except Exception:
         tamano_str = f"{num_pages} págs"
 
+    extracted_imgs = extract_images_from_pdf(pdf_path, slug)
+    portada = extracted_imgs[0] if extracted_imgs else DEFAULT_COVERS[0]
+    fotos_escena = extracted_imgs if extracted_imgs else DEFAULT_COVERS[:3]
+
     return {
         "id": slug,
         "titulo": titulo,
@@ -224,8 +230,8 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
         "genero": genero,
         "duracion": duracion,
         "sinopsis": sinopsis,
-        "portada": DEFAULT_COVERS[0],
-        "fotos_escena": DEFAULT_COVERS[:3],
+        "portada": portada,
+        "fotos_escena": fotos_escena,
         "pdf_libreto": f"libretos/{pdf_path.name}",
         "pdf_tamano": f"Libreto PDF ({tamano_str})",
         "reparto": reparto,
@@ -235,6 +241,86 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
             "sonido": "Efectos sonoros y musicalización de escena"
         }
     }
+
+def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
+    """
+    Extracts embedded photos from a PDF into public/img/obras/ (with PyMuPDF
+    graphic-cover fallback for page 1), respecting existing manual covers.
+    Returns list of relative web paths like ['img/obras/<slug>.jpg', ...].
+    """
+    IMG_OBRAS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Priority 1: Do not overwrite if advisor uploaded a manual cover in 04_Portadas_Y_Fotos_Obras
+    existing_manual = [p for p in IMG_OBRAS_DIR.glob(f"{slug}.*") if p.suffix.lower() in IMAGE_EXTS]
+    if existing_manual:
+        return []
+
+    saved_paths = []
+    seen_hashes = set()
+
+    # Priority 2: Extract embedded images via pypdf + Pillow
+    try:
+        from pypdf import PdfReader
+        from PIL import Image
+
+        reader = PdfReader(str(pdf_path))
+        for page in reader.pages:
+            for img_obj in getattr(page, "images", []):
+                raw = img_obj.data
+                if not raw or len(raw) < 8192:
+                    continue
+                md5 = hashlib.md5(raw).hexdigest()
+                if md5 in seen_hashes:
+                    continue
+                try:
+                    with Image.open(io.BytesIO(raw)) as im:
+                        w, h = im.size
+                        if w < 200 or h < 200:
+                            continue
+                        seen_hashes.add(md5)
+                        idx = len(saved_paths)
+                        if idx >= 6:
+                            break
+                        out_name = f"{slug}.jpg" if idx == 0 else f"{slug}-{idx}.jpg"
+                        out_path = IMG_OBRAS_DIR / out_name
+                        rgb = im.convert("RGB") if im.mode != "RGB" else im
+                        rgb.save(out_path, "JPEG", quality=90, optimize=True)
+                        optimize_image_hd(out_path)
+                        saved_paths.append(f"img/obras/{out_name}")
+                except Exception:
+                    continue
+            if len(saved_paths) >= 6:
+                break
+    except Exception as e:
+        print(f"[WARN] Could not inspect embedded PDF images in {pdf_path.name}: {e}")
+
+    if saved_paths:
+        print(f"[IMG-PDF] Extracted {len(saved_paths)} embedded image(s) from {pdf_path.name}")
+        return saved_paths
+
+    # Priority 3: Graphic cover-page fallback on page 1 via PyMuPDF
+    try:
+        import fitz
+        from PIL import Image
+
+        doc = fitz.open(str(pdf_path))
+        if len(doc) > 0:
+            pix = doc[0].get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+            im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+            small = im.resize((100, 100))
+            pixels = list(small.getdata())
+            white_count = sum(1 for r, g, b in pixels if r > 240 and g > 240 and b > 240)
+            white_ratio = white_count / len(pixels)
+            if white_ratio < 0.85:
+                out_path = IMG_OBRAS_DIR / f"{slug}.jpg"
+                im.save(out_path, "JPEG", quality=90, optimize=True)
+                optimize_image_hd(out_path)
+                print(f"[IMG-PDF] Rendered illustrated cover page from {pdf_path.name} (white={white_ratio:.0%})")
+                return [f"img/obras/{slug}.jpg"]
+    except Exception as e:
+        print(f"[WARN] PyMuPDF cover fallback skipped for {pdf_path.name}: {e}")
+
+    return []
 
 def load_data() -> dict:
     if not DATA_JSON.exists():
@@ -464,6 +550,14 @@ def sync_catalog(data: dict, target_pdf: Path = None) -> bool:
 
         slug = clean_slug(pdf_path.stem)
         if slug in existing_ids or pdf_path.name in existing_pdfs:
+            existing_obra = existing_ids.get(slug) or existing_pdfs.get(pdf_path.name)
+            if existing_obra and "unsplash.com" in existing_obra.get("portada", ""):
+                extracted = extract_images_from_pdf(pdf_path, existing_obra["id"])
+                if extracted:
+                    existing_obra["portada"] = extracted[0]
+                    existing_obra["fotos_escena"] = extracted
+                    print(f"[OK] Upgraded generic cover from PDF images -> '{existing_obra['titulo']}'")
+                    changed = True
             continue
 
         print(f"[INFO] New PDF detected without catalog entry: {pdf_path.name}")
