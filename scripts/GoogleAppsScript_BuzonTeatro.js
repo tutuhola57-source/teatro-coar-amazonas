@@ -95,6 +95,7 @@ function sincronizarBuzonTeatro() {
 function procesarBajasDrive(folderBajas) {
   const files = folderBajas.getFiles();
   let subfolderHistorial = null;
+  const pendingFiles = [];
   const targetsToBaja = [];
 
   while (files.hasNext()) {
@@ -102,6 +103,7 @@ function procesarBajasDrive(folderBajas) {
     const fileName = file.getName();
 
     if (fileName.startsWith("RECIBO_") || 
+        fileName.startsWith("ERROR_") ||
         fileName.startsWith("LEEME") || 
         fileName.startsWith(".") || 
         fileName.toLowerCase().endsWith(".ini")) {
@@ -114,14 +116,31 @@ function procesarBajasDrive(folderBajas) {
     const cleanTarget = baseName.replace(/^(baja|eliminar|quitar)[\-_\s]*/i, "").trim();
     const targetSlug = cleanSlug(cleanTarget);
     targetsToBaja.push(targetSlug);
+    pendingFiles.push({ file: file, fileName: fileName, targetSlug: targetSlug });
+  }
 
-    if (!subfolderHistorial) {
-      subfolderHistorial = obtenerOCrearSubcarpeta(folderBajas, "Historial_Bajas");
-    }
+  if (targetsToBaja.length === 0) {
+    return;
+  }
 
-    file.moveTo(subfolderHistorial);
+  const dispatchOk = enviarDispatchAGitHub("drive_baja", { baja_target: targetsToBaja.join(",") });
+  if (!dispatchOk) {
+    Logger.log("❌ Error al enviar solicitud de baja a GitHub (posible token expirado). Los archivos no se movieron.");
+    folderBajas.createFile(
+      "ERROR_CONEXION_GITHUB.txt",
+      "No se pudo conectar con GitHub para procesar la baja.\nVerifique que GITHUB_TOKEN en Google Apps Script no haya expirado.",
+      MimeType.PLAIN_TEXT
+    );
+    return;
+  }
 
-    const fechaHora = Utilities.formatDate(new Date(), "America/Lima", "yyyy-MM-dd HH:mm:ss");
+  subfolderHistorial = obtenerOCrearSubcarpeta(folderBajas, "Historial_Bajas");
+  const fechaHora = Utilities.formatDate(new Date(), "America/Lima", "yyyy-MM-dd HH:mm:ss");
+
+  for (let i = 0; i < pendingFiles.length; i++) {
+    const item = pendingFiles[i];
+    item.file.moveTo(subfolderHistorial);
+
     const reciboContenido = 
       "============================================================\n" +
       "RECIBO DE BAJA / RETIRO • TEATRO COAR AMAZONAS\n" +
@@ -129,18 +148,14 @@ function procesarBajasDrive(folderBajas) {
       "Fecha y Hora: " + fechaHora + " (Hora Perú)\n" +
       "Estado: RETIRADO DE CARTELERA / SERVIDOR CON ÉXITO ✔\n\n" +
       "DATOS DE LA SOLICITUD:\n" +
-      "- Archivo retirado: " + fileName + "\n" +
-      "- Identificador procesado: " + targetSlug + "\n\n" +
+      "- Archivo retirado: " + item.fileName + "\n" +
+      "- Identificador procesado: " + item.targetSlug + "\n\n" +
       "El elemento ha sido removido del portal público en internet.\n" +
       "El cambio se refleja en la web en aproximadamente 60 segundos.\n" +
       "============================================================\n";
 
-    folderBajas.createFile("RECIBO_BAJA_" + targetSlug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
-    Logger.log("✔ Recibo de baja emitido para: " + targetSlug);
-  }
-
-  if (targetsToBaja.length > 0) {
-    enviarDispatchAGitHub("drive_baja", { baja_target: targetsToBaja.join(",") });
+    folderBajas.createFile("RECIBO_BAJA_" + item.targetSlug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
+    Logger.log("✔ Recibo de baja emitido para: " + item.targetSlug);
   }
 }
 
