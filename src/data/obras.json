@@ -12,6 +12,39 @@
   },
   "obras": [
     {
+      "id": "dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2",
+      "titulo": "Diseño Metodológico Para El Aprendizaje N° 08",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2023",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "21 min",
+      "sinopsis": "Puesta en escena y texto dramático de 'Diseño Metodológico Para El Aprendizaje N° 08', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
+      "portada": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+      "fotos_escena": [
+        "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+        "https://images.unsplash.com/photo-1469488865564-c2de10f69f96?auto=format&fit=crop&w=1000&q=80",
+        "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80"
+      ],
+      "pdf_libreto": "libretos/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.pdf",
+      "pdf_tamano": "Libreto PDF (0.9 MB)",
+      "reparto": [
+        {
+          "personaje": "Rol Principal 1",
+          "actor": "Elenco COAR Amazonas"
+        },
+        {
+          "personaje": "Rol Principal 2",
+          "actor": "Elenco COAR Amazonas"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
