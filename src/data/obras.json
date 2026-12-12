@@ -12,6 +12,37 @@
   },
   "obras": [
     {
+      "id": "dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2",
+      "titulo": "Diseño Metodológico Para El Aprendizaje N° 08",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2023",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "21 min",
+      "sinopsis": "Puesta en escena y texto dramático de 'Diseño Metodológico Para El Aprendizaje N° 08', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
+      "portada": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+      "fotos_escena": [
+        "img/obras/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.jpg"
+      ],
+      "pdf_libreto": "libretos/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.pdf",
+      "pdf_tamano": "Libreto PDF (0.9 MB)",
+      "reparto": [
+        {
+          "personaje": "Rol Principal 1",
+          "actor": "Elenco COAR Amazonas"
+        },
+        {
+          "personaje": "Rol Principal 2",
+          "actor": "Elenco COAR Amazonas"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
@@ -75,10 +106,9 @@
       "genero": "Tragedia Lírica",
       "duracion": "55 min",
       "sinopsis": "Adaptación escolar de la tragedia lorquiana realizada en el auditorio del COAR Amazonas. Los estudiantes trabajaron el verso, la sobriedad castellana y el acompañamiento musical con guitarra acústica en vivo, explorando el peso del honor familiar y el conflicto moral campesino.",
-      "portada": "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?auto=format&fit=crop&w=1000&q=80",
+      "portada": "img/obras/bodas-de-sangre.jpg",
       "fotos_escena": [
-        "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1000&q=80"
+        "img/obras/bodas-de-sangre.jpg"
       ],
       "pdf_libreto": "libretos/bodas-de-sangre.pdf",
       "pdf_tamano": "2.4 MB (Archivo)",
@@ -119,10 +149,9 @@
       "genero": "Comedia Costumbrista",
       "duracion": "35 min",
       "sinopsis": "Sátira costumbrista de Manuel Ascencio Segura montada por el semillero teatral de 3.° grado. Ejercicio práctico de proyección escénica, ritmo cómico y dicción rápida, abordando los enredos del sargento fanfarrón en la Lima decimonónica.",
-      "portada": "https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80",
+      "portada": "img/obras/el-sargento-canuto.jpg",
       "fotos_escena": [
-        "https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1000&q=80"
+        "img/obras/el-sargento-canuto.jpg"
       ],
       "pdf_libreto": "libretos/el-sargento-canuto.pdf",
       "pdf_tamano": "1.2 MB (Archivo)",
