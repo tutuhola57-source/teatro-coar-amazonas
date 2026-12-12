@@ -1,25 +1,20 @@
 /**
  * ==============================================================================================
- * SISTEMA AUTÓNOMO DE BUZÓN Y PUBLICACIÓN EN LA NUBE • TEATRO COAR AMAZONAS
+ * SISTEMA AUTÓNOMO "CARPETA ESPEJO" (MIRROR SYNC) • TEATRO COAR AMAZONAS
  * ==============================================================================================
- * 
- * Este script se ejecuta en Google Apps Script (https://script.google.com) en los servidores
- * de Google de forma 100% gratuita y 24/7.
- * 
- * ¿QUÉ HACE ESTE SCRIPT?
- * 1. Monitorea la carpeta de Google Drive "Teatro_COAR_Buzon".
- * 2. Si encuentra un PDF en "01_Nuevos_Libretos_Para_Publicar":
- *    - Lo sube automáticamente al repositorio web en GitHub (public/libretos/).
- *    - Activa GitHub Actions para extraer metadatos (reparto, autor, sinopsis) y actualizar la web.
- *    - Mueve el PDF a "02_Libretos_Publicados_En_Web" y genera un RECIBO.txt.
- * 3. Si encuentra un archivo en "03_Dar_De_Baja_O_Eliminar":
- *    - Da de baja la obra, foto o promoción del portal web y elimina el archivo del servidor.
- *    - Mueve la solicitud a "Historial_Bajas" y genera un RECIBO_BAJA.txt.
- * 4. Si encuentra imágenes (.jpg, .png, .webp) en "04_Portadas_Y_Fotos_Obras":
- *    - Las sube a GitHub (public/img/obras/) donde se optimizan a <=1400px HD y se vinculan
- *      automáticamente a la portada o galería de escena de la obra correspondiente.
- * 5. Si encuentra imágenes (y .txt opcionales) en "05_Fotos_Promociones":
- *    - Las sube a GitHub (public/img/promos/) para actualizar o crear tarjetas de Promoción.
+ *
+ * REGLA ÚNICA PARA EL ASESOR:
+ * "Lo que ves dentro de cada carpeta es exactamente lo que está publicado en la página web."
+ *
+ * - Para PUBLICAR o ACTUALIZAR: Sube o reemplaza el archivo en su carpeta.
+ * - Para ELIMINAR de la web: Simplemente borra el archivo (o subcarpeta) directamente en Drive.
+ *   (Si borras algo por error, Google Drive lo conserva 30 días en la Papelera).
+ *
+ * 4 CARPETAS ESPEJO:
+ * 1. 01_Obras_Y_Libretos_PDF      -> PDFs de libretos (public/libretos/)
+ * 2. 02_Portadas_Y_Escenas        -> Portadas (<obra>.jpg) y escenas (<obra>_1.jpg)
+ * 3. 03_Fotos_Promociones         -> Subcarpetas por elenco (ej. 2026_Elenco_4to/ con N fotos)
+ * 4. 04_Banners_Y_Retrato_Asesor  -> banner-principal.* y retrato-asesor.*
  * ==============================================================================================
  */
 
@@ -30,21 +25,21 @@ const GITHUB_TOKEN = "PEGA_AQUI_TU_GITHUB_PERSONAL_ACCESS_TOKEN";
 const GITHUB_BRANCH = "main";
 const PARENT_FOLDER_NAME = "Teatro_COAR_Buzon";
 
-const FOLDER_NUEVOS_NAME = "01_Nuevos_Libretos_Para_Publicar";
-const FOLDER_PUBLICADOS_NAME = "02_Libretos_Publicados_En_Web";
-const FOLDER_BAJAS_NAME = "03_Dar_De_Baja_O_Eliminar";
-const FOLDER_PORTADAS_OBRAS_NAME = "04_Portadas_Y_Fotos_Obras";
-const FOLDER_FOTOS_PROMOS_NAME = "05_Fotos_Promociones";
+const FOLDER_PDFS = "01_Obras_Y_Libretos_PDF";
+const FOLDER_PORTADAS = "02_Portadas_Y_Escenas";
+const FOLDER_PROMOS = "03_Fotos_Promociones";
+const FOLDER_IDENTIDAD = "04_Banners_Y_Retrato_Asesor";
+
+const STATE_PROPERTY_KEY = "MIRROR_STATE_V2";
 
 /**
- * Función principal de instalación. Ejecutar esta función una sola vez
- * para configurar el temporizador automático de 5 minutos y verificar carpetas.
+ * Ejecutar esta función UNA SOLA VEZ al instalar o migrar al modelo Espejo.
+ * Configura el disparador de 5 minutos, verifica las 4 carpetas e inicializa el estado sin re-subidas.
  */
 function instalarSistemaBuzon() {
-  Logger.log("=== INICIANDO INSTALACIÓN DEL BUZÓN TEATRO COAR AMAZONAS ===");
-  
-  const carpetas = obtenerOCrearEstructuraCarpetas();
-  Logger.log("✔ Estructura de 5 carpetas verificada en Google Drive.");
+  Logger.log("=== INICIANDO INSTALACIÓN ESPEJO • TEATRO COAR AMAZONAS ===");
+  const carpetas = obtenerOCrearEstructuraEspejo();
+  Logger.log("✔ Estructura de 4 Carpetas Espejo verificada en Google Drive.");
 
   const triggers = ScriptApp.getProjectTriggers();
   let existeTrigger = false;
@@ -54,235 +49,279 @@ function instalarSistemaBuzon() {
       break;
     }
   }
-
   if (!existeTrigger) {
     ScriptApp.newTrigger("sincronizarBuzonTeatro")
       .timeBased()
       .everyMinutes(5)
       .create();
-    Logger.log("✔ Disparador automático configurado: se ejecutará cada 5 minutos 24/7.");
-  } else {
-    Logger.log("ℹ El disparador automático de 5 minutos ya estaba activo.");
+    Logger.log("✔ Disparador automático de 5 minutos configurado.");
   }
 
+  // Bootstrap inicial contra GitHub para no re-subir archivos ya existentes
+  bootstrapEstadoDesdeGitHub(carpetas);
   sincronizarBuzonTeatro();
-  Logger.log("=== INSTALACIÓN COMPLETADA CON ÉXITO ===");
+  Logger.log("=== INSTALACIÓN ESPEJO COMPLETADA CON ÉXITO ===");
 }
 
 /**
- * Función que revisa las 5 carpetas y sincroniza con GitHub cada 5 minutos.
+ * Función principal ejecutada cada 5 minutos por Google Apps Script.
  */
 function sincronizarBuzonTeatro() {
-  Logger.log("[SYNC] Comprobando novedades en buzón de Google Drive: " + new Date().toLocaleString());
-  const carpetas = obtenerOCrearEstructuraCarpetas();
-  
-  // 1. Procesar Solicitudes de Baja / Despublicación
-  procesarBajasDrive(carpetas.bajas);
+  Logger.log("[MIRROR SYNC] Verificando estado en Drive: " + new Date().toLocaleString());
+  const carpetas = obtenerOCrearEstructuraEspejo();
+  const props = PropertiesService.getScriptProperties();
 
-  // 2. Procesar Nuevas Publicaciones de Libretos PDF
-  procesarNuevasPublicacionesDrive(carpetas.nuevos, carpetas.publicados);
+  let state = {};
+  const rawState = props.getProperty(STATE_PROPERTY_KEY);
+  if (rawState) {
+    try {
+      state = JSON.parse(rawState);
+    } catch (e) {
+      state = {};
+    }
+  } else {
+    state = bootstrapEstadoDesdeGitHub(carpetas);
+  }
 
-  // 3. Procesar Portadas y Fotos de Escena de Obras
-  procesarImagenesDrive(carpetas.portadasObras, "public/img/obras", "Portada / Escena de Obra", false);
+  // 1. Escanear estado actual de las 4 carpetas en Drive
+  const current = {};
+  escanearCarpetaPlana(carpetas.pdfs, "libretos", [".pdf"], current);
+  escanearCarpetaPlana(carpetas.portadas, "obras", [".jpg", ".jpeg", ".png", ".webp"], current);
+  escanearCarpetaPromos(carpetas.promos, current);
+  escanearCarpetaPlana(carpetas.identidad, "identidad", [".jpg", ".jpeg", ".png", ".webp"], current);
 
-  // 4. Procesar Fotos Grupales de Promociones
-  procesarImagenesDrive(carpetas.fotosPromos, "public/img/promos", "Foto de Promoción / Elenco", true);
-}
+  let hubChanges = false;
+  const newState = {};
 
-/**
- * Procesa los archivos que el asesor haya movido a '03_Dar_De_Baja_O_Eliminar'.
- */
-function procesarBajasDrive(folderBajas) {
-  const files = folderBajas.getFiles();
-  let subfolderHistorial = null;
-  const pendingFiles = [];
-  const targetsToBaja = [];
+  // 2. Detectar archivos NUEVOS o MODIFICADOS -> Subir a GitHub
+  const currentKeys = Object.keys(current);
+  for (let i = 0; i < currentKeys.length; i++) {
+    const key = currentKeys[i];
+    const item = current[key];
+    const prev = state[key];
 
-  while (files.hasNext()) {
-    const file = files.next();
-    const fileName = file.getName();
+    if (!prev || prev.updatedMs !== item.updatedMs || prev.fileId !== item.fileId) {
+      Logger.log("[UPSTREAM] Archivo nuevo o actualizado: " + key);
+      const ok = subirArchivoAGitHub(item.githubPath, item.file.getBlob(), "feat(mirror): sync " + key + " from Drive");
+      if (ok) {
+        newState[key] = { fileId: item.fileId, updatedMs: item.updatedMs };
+        hubChanges = true;
+      } else if (prev) {
+        newState[key] = prev;
+      }
+    } else {
+      newState[key] = prev;
+    }
+  }
 
-    if (fileName.startsWith("RECIBO_") || 
-        fileName.startsWith("ERROR_") ||
-        fileName.startsWith("LEEME") || 
-        fileName.startsWith(".") || 
-        fileName.toLowerCase().endsWith(".ini")) {
+  // 3. Detectar archivos o subcarpetas ELIMINADOS de Drive (con Guardia Anti-Wipe)
+  const scopes = ["libretos", "obras", "promos", "identidad"];
+  const removedTargets = [];
+
+  for (let s = 0; s < scopes.length; s++) {
+    const scope = scopes[s];
+    const prevInScope = Object.keys(state).filter(function (k) { return k.indexOf(scope + "/") === 0; });
+    const currInScope = currentKeys.filter(function (k) { return k.indexOf(scope + "/") === 0; });
+
+    // Guardia Anti-Wipe: si había >=2 elementos y de pronto aparece 0, abortar baja masiva
+    if (prevInScope.length >= 2 && currInScope.length === 0) {
+      Logger.log("⚠ [ANTI-WIPE] La carpeta '" + scope + "' reportó 0 archivos teniendo " + prevInScope.length + " previos. Baja masiva bloqueada por seguridad.");
+      for (let p = 0; p < prevInScope.length; p++) {
+        newState[prevInScope[p]] = state[prevInScope[p]];
+      }
       continue;
     }
 
-    Logger.log("[BAJA] Solicitud detectada: " + fileName);
-    
-    const baseName = fileName.replace(/\.[^/.]+$/, "");
-    const cleanTarget = baseName.replace(/^(baja|eliminar|quitar)[\-_\s]*/i, "").trim();
-    const targetSlug = cleanSlug(cleanTarget);
-    targetsToBaja.push(targetSlug);
-    pendingFiles.push({ file: file, fileName: fileName, targetSlug: targetSlug });
+    for (let p = 0; p < prevInScope.length; p++) {
+      const k = prevInScope[p];
+      if (!current[k]) {
+        Logger.log("[BAJA DETECTADA] Eliminado en Drive: " + k);
+        removedTargets.push(k);
+      }
+    }
   }
 
-  if (targetsToBaja.length === 0) {
-    return;
+  if (removedTargets.length > 0) {
+    const dispatchOk = enviarDispatchAGitHub("drive_baja", { baja_target: removedTargets.join(",") });
+    if (dispatchOk) {
+      hubChanges = true;
+      Logger.log("✔ Baja atómica enviada a GitHub para " + removedTargets.length + " elemento(s).");
+    } else {
+      // Conservar claves en state para reintentar si falló la red/token
+      for (let r = 0; r < removedTargets.length; r++) {
+        const rk = removedTargets[r];
+        newState[rk] = state[rk];
+      }
+    }
   }
 
-  const dispatchOk = enviarDispatchAGitHub("drive_baja", { baja_target: targetsToBaja.join(",") });
-  if (!dispatchOk) {
-    Logger.log("❌ Error al enviar solicitud de baja a GitHub (posible token expirado). Los archivos no se movieron.");
-    folderBajas.createFile(
-      "ERROR_CONEXION_GITHUB.txt",
-      "No se pudo conectar con GitHub para procesar la baja.\nVerifique que GITHUB_TOKEN en Google Apps Script no haya expirado.",
-      MimeType.PLAIN_TEXT
-    );
-    return;
+  props.setProperty(STATE_PROPERTY_KEY, JSON.stringify(newState));
+
+  if (hubChanges) {
+    actualizarResumenDrive(carpetas.root, currentKeys);
+  }
+}
+
+/**
+ * Escanea una carpeta plana (01, 02, 04) deduplicando por slug y conservando el archivo más reciente.
+ */
+function escanearCarpetaPlana(folder, scope, allowedExts, outMap) {
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const name = file.getName();
+    const lower = name.toLowerCase();
+    if (name.startsWith(".") || name.startsWith("LEEME") || name.startsWith("ESTADO_") || lower.endsWith(".ini")) {
+      continue;
+    }
+
+    const extMatch = name.match(/(\.[^/.]+)$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : "";
+    if (allowedExts.indexOf(ext) === -1) {
+      continue;
+    }
+
+    const base = name.replace(/\.[^/.]+$/, "");
+    const slug = cleanSlug(base);
+    const key = scope + "/" + slug + ext;
+    const updatedMs = file.getLastUpdated().getTime();
+
+    if (!outMap[key] || updatedMs > outMap[key].updatedMs) {
+      const githubPrefix = scope === "libretos" ? "public/libretos/" : "public/img/" + scope + "/";
+      outMap[key] = {
+        file: file,
+        fileId: file.getId(),
+        updatedMs: updatedMs,
+        githubPath: githubPrefix + slug + ext
+      };
+    }
+  }
+}
+
+/**
+ * Escanea subcarpetas de 1 nivel dentro de 03_Fotos_Promociones/.
+ * Cada subcarpeta es un Elenco/Promoción único con N fotos + info.txt opcional.
+ */
+function escanearCarpetaPromos(folderPromos, outMap) {
+  const subdirs = folderPromos.getFolders();
+  while (subdirs.hasNext()) {
+    const sub = subdirs.next();
+    const promoSlug = cleanSlug(sub.getName());
+    const files = sub.getFiles();
+
+    while (files.hasNext()) {
+      const file = files.next();
+      const name = file.getName();
+      const lower = name.toLowerCase();
+      if (name.startsWith(".") || lower.endsWith(".ini")) {
+        continue;
+      }
+
+      const extMatch = name.match(/(\.[^/.]+)$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : "";
+      const esImg = [".jpg", ".jpeg", ".png", ".webp"].indexOf(ext) !== -1;
+      const esTxt = ext === ".txt";
+      if (!esImg && !esTxt) {
+        continue;
+      }
+
+      const base = name.replace(/\.[^/.]+$/, "");
+      const fileSlug = cleanSlug(base);
+      const key = "promos/" + promoSlug + "/" + fileSlug + ext;
+      const updatedMs = file.getLastUpdated().getTime();
+
+      if (!outMap[key] || updatedMs > outMap[key].updatedMs) {
+        outMap[key] = {
+          file: file,
+          fileId: file.getId(),
+          updatedMs: updatedMs,
+          githubPath: "public/img/promos/" + promoSlug + "/" + fileSlug + ext
+        };
+      }
+    }
+  }
+}
+
+/**
+ * Inicializa PropertiesService comparando los archivos actuales en Drive contra GitHub
+ * para evitar re-subidas redundantes en el primer arranque.
+ */
+function bootstrapEstadoDesdeGitHub(carpetas) {
+  const current = {};
+  escanearCarpetaPlana(carpetas.pdfs, "libretos", [".pdf"], current);
+  escanearCarpetaPlana(carpetas.portadas, "obras", [".jpg", ".jpeg", ".png", ".webp"], current);
+  escanearCarpetaPromos(carpetas.promos, current);
+  escanearCarpetaPlana(carpetas.identidad, "identidad", [".jpg", ".jpeg", ".png", ".webp"], current);
+
+  const githubFiles = {};
+  listarArchivosGitHub("public/libretos", githubFiles);
+  listarArchivosGitHub("public/img/obras", githubFiles);
+  listarArchivosGitHub("public/img/promos", githubFiles);
+  listarArchivosGitHub("public/img/identidad", githubFiles);
+
+  const seeded = {};
+  const keys = Object.keys(current);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (githubFiles[current[k].githubPath]) {
+      seeded[k] = { fileId: current[k].fileId, updatedMs: current[k].updatedMs };
+    }
   }
 
-  subfolderHistorial = obtenerOCrearSubcarpeta(folderBajas, "Historial_Bajas");
+  PropertiesService.getScriptProperties().setProperty(STATE_PROPERTY_KEY, JSON.stringify(seeded));
+  Logger.log("✔ Bootstrap inicial completado: " + Object.keys(seeded).length + " archivo(s) ya sincronizado(s) en GitHub.");
+  return seeded;
+}
+
+function listarArchivosGitHub(pathInRepo, outSet) {
+  const url = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + encodeURI(pathInRepo) + "?ref=" + GITHUB_BRANCH;
+  try {
+    const resp = UrlFetchApp.fetch(url, {
+      method: "get",
+      headers: {
+        "Authorization": "Bearer " + GITHUB_TOKEN,
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "TeatroCOAR-GoogleAppsScript"
+      },
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() !== 200) return;
+    const entries = JSON.parse(resp.getContentText());
+    if (!Array.isArray(entries)) return;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].type === "file") {
+        outSet[entries[i].path] = true;
+      } else if (entries[i].type === "dir") {
+        listarArchivosGitHub(entries[i].path, outSet);
+      }
+    }
+  } catch (e) {
+    Logger.log("Aviso listarArchivosGitHub (" + pathInRepo + "): " + e.toString());
+  }
+}
+
+function actualizarResumenDrive(rootFolder, activeKeys) {
   const fechaHora = Utilities.formatDate(new Date(), "America/Lima", "yyyy-MM-dd HH:mm:ss");
+  const contenido =
+    "======================================================================\n" +
+    "ESTADO DE SINCRONIZACIÓN ESPEJO • TEATRO COAR AMAZONAS\n" +
+    "======================================================================\n" +
+    "Última actualización: " + fechaHora + " (Hora Perú)\n" +
+    "Elementos activos sincronizados: " + activeKeys.length + "\n\n" +
+    "Portal Web: https://tutuhola57-source.github.io/teatro-coar-amazonas/\n" +
+    "======================================================================\n" +
+    activeKeys.sort().map(function (k) { return "✔ " + k; }).join("\n") + "\n";
 
-  for (let i = 0; i < pendingFiles.length; i++) {
-    const item = pendingFiles[i];
-    item.file.moveTo(subfolderHistorial);
-
-    const reciboContenido = 
-      "============================================================\n" +
-      "RECIBO DE BAJA / RETIRO • TEATRO COAR AMAZONAS\n" +
-      "============================================================\n" +
-      "Fecha y Hora: " + fechaHora + " (Hora Perú)\n" +
-      "Estado: RETIRADO DE CARTELERA / SERVIDOR CON ÉXITO ✔\n\n" +
-      "DATOS DE LA SOLICITUD:\n" +
-      "- Archivo retirado: " + item.fileName + "\n" +
-      "- Identificador procesado: " + item.targetSlug + "\n\n" +
-      "El elemento ha sido removido del portal público en internet.\n" +
-      "El cambio se refleja en la web en aproximadamente 60 segundos.\n" +
-      "============================================================\n";
-
-    folderBajas.createFile("RECIBO_BAJA_" + item.targetSlug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
-    Logger.log("✔ Recibo de baja emitido para: " + item.targetSlug);
+  const existing = rootFolder.getFilesByName("ESTADO_WEB_Y_ENLACES.txt");
+  if (existing.hasNext()) {
+    existing.next().setContent(contenido);
+  } else {
+    rootFolder.createFile("ESTADO_WEB_Y_ENLACES.txt", contenido, MimeType.PLAIN_TEXT);
   }
 }
 
-/**
- * Procesa los archivos PDF subidos a '01_Nuevos_Libretos_Para_Publicar'.
- */
-function procesarNuevasPublicacionesDrive(folderNuevos, folderPublicados) {
-  const files = folderNuevos.getFiles();
-
-  while (files.hasNext()) {
-    const file = files.next();
-    const fileName = file.getName();
-
-    if (!fileName.toLowerCase().endsWith(".pdf")) {
-      continue;
-    }
-
-    Logger.log("[NUEVA OBRA] Libreto PDF detectado: " + fileName);
-    const baseName = fileName.replace(/\.pdf$/i, "");
-    const slug = cleanSlug(baseName);
-    const gitHubFilePath = "public/libretos/" + slug + ".pdf";
-
-    const blob = file.getBlob();
-    const subidaOk = subirArchivoAGitHub(gitHubFilePath, blob, "feat(libretos): auto-upload " + fileName + " from Drive Buzon");
-
-    if (subidaOk) {
-      file.moveTo(folderPublicados);
-
-      const fechaHora = Utilities.formatDate(new Date(), "America/Lima", "yyyy-MM-dd HH:mm:ss");
-      const urlPortal = "https://tutuhola57-source.github.io/teatro-coar-amazonas/";
-      const urlLibreto = "https://tutuhola57-source.github.io/teatro-coar-amazonas/libretos/" + slug + ".pdf";
-
-      const reciboContenido = 
-        "============================================================\n" +
-        "RECIBO DE PUBLICACIÓN AUTOMÁTICA EN WEB • TEATRO COAR AMAZONAS\n" +
-        "============================================================\n" +
-        "Fecha y Hora: " + fechaHora + " (Hora Perú)\n" +
-        "Estado: LIBRETO RECIBIDO Y PUBLICADO EN LÍNEA ✔\n\n" +
-        "DATOS DE LA PUBLICACIÓN:\n" +
-        "- Archivo original: " + fileName + "\n" +
-        "- Identificador web: " + slug + "\n\n" +
-        "ENLACES OFICIALES DISPONIBLES:\n" +
-        "• Portal Web del Taller: " + urlPortal + "\n" +
-        "• Descarga directa del PDF: " + urlLibreto + "\n\n" +
-        "La cartelera digital se actualiza automáticamente en ~60 segundos.\n" +
-        "============================================================\n";
-
-      folderPublicados.createFile("RECIBO_" + slug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
-      Logger.log("✔ Libreto publicado y recibo generado para: " + fileName);
-    } else {
-      Logger.log("❌ Error al subir " + fileName + " a GitHub. Se reintentará en la siguiente ejecución.");
-    }
-  }
-}
-
-/**
- * Procesa imágenes (.jpg, .jpeg, .png, .webp) y descripciones (.txt opcional)
- * desde las carpetas 04_Portadas_Y_Fotos_Obras y 05_Fotos_Promociones.
- */
-function procesarImagenesDrive(folderOrigen, githubBaseDir, tipoLabel, permitirTxt) {
-  const files = folderOrigen.getFiles();
-  let folderPublicadas = null;
-
-  while (files.hasNext()) {
-    const file = files.next();
-    const fileName = file.getName();
-    const lowerName = fileName.toLowerCase();
-
-    if (fileName.startsWith("RECIBO_") || 
-        fileName.startsWith("LEEME") || 
-        fileName.startsWith(".") || 
-        lowerName.endsWith(".ini")) {
-      continue;
-    }
-
-    const esImagen = lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png") || lowerName.endsWith(".webp");
-    const esTxt = permitirTxt && lowerName.endsWith(".txt");
-
-    if (!esImagen && !esTxt) {
-      continue;
-    }
-
-    const extMatch = fileName.match(/(\.[^/.]+)$/);
-    const ext = extMatch ? extMatch[1].toLowerCase() : ".jpg";
-    const baseName = fileName.replace(/\.[^/.]+$/, "");
-    const slug = cleanSlug(baseName);
-    const gitHubFilePath = githubBaseDir + "/" + slug + ext;
-
-    Logger.log("[IMAGEN] Detectado (" + tipoLabel + "): " + fileName + " -> " + gitHubFilePath);
-    const blob = file.getBlob();
-    const subidaOk = subirArchivoAGitHub(gitHubFilePath, blob, "feat(img): auto-upload " + slug + ext + " from Drive Buzon");
-
-    if (subidaOk) {
-      if (!folderPublicadas) {
-        folderPublicadas = obtenerOCrearSubcarpeta(folderOrigen, "Publicadas");
-      }
-      file.moveTo(folderPublicadas);
-
-      if (esImagen) {
-        const fechaHora = Utilities.formatDate(new Date(), "America/Lima", "yyyy-MM-dd HH:mm:ss");
-        const reciboContenido = 
-          "============================================================\n" +
-          "RECIBO DE IMAGEN PUBLICADA • TEATRO COAR AMAZONAS\n" +
-          "============================================================\n" +
-          "Fecha y Hora: " + fechaHora + " (Hora Perú)\n" +
-          "Categoría: " + tipoLabel + "\n" +
-          "Estado: OPTIMIZADA A HD Y PUBLICADA EN WEB ✔\n\n" +
-          "- Archivo original: " + fileName + "\n" +
-          "- Ruta en web: " + gitHubFilePath.replace("public/", "") + "\n\n" +
-          "La imagen aparecerá automáticamente en el portal web en ~60 segundos.\n" +
-          "============================================================\n";
-
-        folderPublicadas.createFile("RECIBO_" + slug + ".txt", reciboContenido, MimeType.PLAIN_TEXT);
-      }
-      Logger.log("✔ Imagen procesada y archivada en Publicadas: " + fileName);
-    } else {
-      Logger.log("❌ Error al subir imagen " + fileName + " a GitHub.");
-    }
-  }
-}
-
-/**
- * Sube o actualiza un archivo binario en GitHub mediante la REST API.
- */
 function subirArchivoAGitHub(pathInRepo, fileBlob, commitMessage) {
   const url = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + encodeURI(pathInRepo);
-  
   let existingSha = null;
   try {
     const getResponse = UrlFetchApp.fetch(url, {
@@ -295,21 +334,16 @@ function subirArchivoAGitHub(pathInRepo, fileBlob, commitMessage) {
       muteHttpExceptions: true
     });
     if (getResponse.getResponseCode() === 200) {
-      const fileInfo = JSON.parse(getResponse.getContentText());
-      existingSha = fileInfo.sha;
+      existingSha = JSON.parse(getResponse.getContentText()).sha;
     }
-  } catch (e) {
-    Logger.log("Aviso al verificar archivo existente: " + e.toString());
-  }
+  } catch (e) {}
 
   const payload = {
     message: commitMessage,
     content: Utilities.base64Encode(fileBlob.getBytes()),
     branch: GITHUB_BRANCH
   };
-  if (existingSha) {
-    payload.sha = existingSha;
-  }
+  if (existingSha) payload.sha = existingSha;
 
   try {
     const putResponse = UrlFetchApp.fetch(url, {
@@ -323,31 +357,16 @@ function subirArchivoAGitHub(pathInRepo, fileBlob, commitMessage) {
       payload: JSON.stringify(payload),
       muteHttpExceptions: true
     });
-
     const code = putResponse.getResponseCode();
-    if (code === 200 || code === 201) {
-      Logger.log("✔ Archivo subido con éxito a GitHub: " + pathInRepo);
-      return true;
-    } else {
-      Logger.log("❌ Error GitHub API (HTTP " + code + "): " + putResponse.getContentText());
-      return false;
-    }
+    return code === 200 || code === 201;
   } catch (err) {
-    Logger.log("❌ Excepción al subir a GitHub: " + err.toString());
+    Logger.log("❌ Excepción subirArchivoAGitHub: " + err.toString());
     return false;
   }
 }
 
-/**
- * Emite un evento repository_dispatch para activar los flujos de GitHub Actions.
- */
 function enviarDispatchAGitHub(eventType, clientPayload) {
   const url = "https://api.github.com/repos/" + GITHUB_REPO + "/dispatches";
-  const payload = {
-    event_type: eventType,
-    client_payload: clientPayload || {}
-  };
-
   try {
     const response = UrlFetchApp.fetch(url, {
       method: "post",
@@ -357,59 +376,36 @@ function enviarDispatchAGitHub(eventType, clientPayload) {
         "Accept": "application/vnd.github.v3+json",
         "User-Agent": "TeatroCOAR-GoogleAppsScript"
       },
-      payload: JSON.stringify(payload),
+      payload: JSON.stringify({ event_type: eventType, client_payload: clientPayload || {} }),
       muteHttpExceptions: true
     });
-
-    const code = response.getResponseCode();
-    if (code === 204) {
-      Logger.log("✔ Evento '" + eventType + "' enviado con éxito a GitHub Actions.");
-      return true;
-    } else {
-      Logger.log("Aviso al enviar dispatch (HTTP " + code + "): " + response.getContentText());
-      return false;
-    }
+    return response.getResponseCode() === 204;
   } catch (err) {
-    Logger.log("Aviso en enviarDispatchAGitHub: " + err.toString());
     return false;
   }
 }
 
-/**
- * Localiza o crea la estructura de 5 carpetas en Google Drive.
- */
-function obtenerOCrearEstructuraCarpetas() {
+function obtenerOCrearEstructuraEspejo() {
   let rootFolder = null;
   const roots = DriveApp.getFoldersByName(PARENT_FOLDER_NAME);
-  if (roots.hasNext()) {
-    rootFolder = roots.next();
-  } else {
-    rootFolder = DriveApp.createFolder(PARENT_FOLDER_NAME);
-  }
+  rootFolder = roots.hasNext() ? roots.next() : DriveApp.createFolder(PARENT_FOLDER_NAME);
 
   return {
     root: rootFolder,
-    nuevos: obtenerOCrearSubcarpeta(rootFolder, FOLDER_NUEVOS_NAME),
-    publicados: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PUBLICADOS_NAME),
-    bajas: obtenerOCrearSubcarpeta(rootFolder, FOLDER_BAJAS_NAME),
-    portadasObras: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PORTADAS_OBRAS_NAME),
-    fotosPromos: obtenerOCrearSubcarpeta(rootFolder, FOLDER_FOTOS_PROMOS_NAME)
+    pdfs: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PDFS),
+    portadas: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PORTADAS),
+    promos: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PROMOS),
+    identidad: obtenerOCrearSubcarpeta(rootFolder, FOLDER_IDENTIDAD)
   };
 }
 
 function obtenerOCrearSubcarpeta(parentFolder, subfolderName) {
   const folders = parentFolder.getFoldersByName(subfolderName);
-  if (folders.hasNext()) {
-    return folders.next();
-  }
-  return parentFolder.createFolder(subfolderName);
+  return folders.hasNext() ? folders.next() : parentFolder.createFolder(subfolderName);
 }
 
-/**
- * Normaliza cadenas de texto en un slug limpio URL-friendly.
- */
 function cleanSlug(text) {
-  if (!text) return "obra-" + new Date().getTime();
+  if (!text) return "archivo-" + new Date().getTime();
   let s = text.toLowerCase();
   s = s.replace(/[áàäâ]/g, "a")
        .replace(/[éèëê]/g, "e")

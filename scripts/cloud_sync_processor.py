@@ -41,6 +41,7 @@ DATA_JSON = REPO_ROOT / "src" / "data" / "obras.json"
 LIBRETOS_DIR = REPO_ROOT / "public" / "libretos"
 IMG_OBRAS_DIR = REPO_ROOT / "public" / "img" / "obras"
 IMG_PROMOS_DIR = REPO_ROOT / "public" / "img" / "promos"
+IMG_IDENTIDAD_DIR = REPO_ROOT / "public" / "img" / "identidad"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_IMG_DIM = 1400
@@ -409,74 +410,231 @@ def sync_obras_images(data: dict) -> bool:
 
     return changed
 
-def sync_promos_images(data: dict) -> bool:
+def sync_identity_assets() -> bool:
     """
-    Scans public/img/promos/*, optimizes images, and updates or creates
-    promotion cards in integrantes_historicos by year (e.g., '2026.jpg', '2027.jpg').
+    Processes banner and advisor portrait images in public/img/identidad/,
+    converting and optimizing them to public/elenco-principal.png and public/asesor-retrato.jpg.
     """
-    if not IMG_PROMOS_DIR.exists():
+    if not IMG_IDENTIDAD_DIR.exists():
         return False
 
-    img_files = sorted([p for p in IMG_PROMOS_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS])
-    if not img_files:
+    from PIL import Image, ImageOps
+    changed = False
+
+    for p in sorted(IMG_IDENTIDAD_DIR.iterdir()):
+        if not p.is_file() or p.suffix.lower() not in IMAGE_EXTS:
+            continue
+        stem = clean_slug(p.stem)
+        try:
+            if any(stem.startswith(pref) for pref in ("banner", "hero", "elenco-principal")):
+                dest = REPO_ROOT / "public" / "elenco-principal.png"
+                with Image.open(p) as im:
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    if max(im.size) > 1920:
+                        im.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+                    im.save(dest, "PNG", optimize=True)
+                print(f"[OK] Updated Hero banner from {p.name} -> public/elenco-principal.png")
+                changed = True
+            elif any(stem.startswith(pref) for pref in ("retrato", "asesor")):
+                dest = REPO_ROOT / "public" / "asesor-retrato.jpg"
+                with Image.open(p) as im:
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    if max(im.size) > 1536:
+                        im.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
+                    im.save(dest, "JPEG", quality=92, subsampling=0, optimize=True)
+                print(f"[OK] Updated Advisor portrait from {p.name} -> public/asesor-retrato.jpg")
+                changed = True
+        except Exception as e:
+            print(f"[WARN] Failed processing identity asset {p.name}: {e}")
+
+    return changed
+
+def parse_promo_info_txt(txt_path: Path) -> dict:
+    """Parses optional info.txt inside a promo subfolder."""
+    raw = txt_path.read_text(encoding="utf-8").strip()
+    info = {}
+    for key, field in [("NOMBRE", "nombre"), ("TITULO", "nombre"), ("TÍTULO", "nombre"), ("PERIODO", "periodo"), ("DESCRIPCION", "descripcion"), ("DESCRIPCIÓN", "descripcion")]:
+        m = re.search(rf'^{key}:\s*(.+)$', raw, re.IGNORECASE | re.MULTILINE)
+        if m:
+            info[field] = m.group(1).strip()
+    if not info and raw:
+        info["descripcion"] = raw
+    return info
+
+def sync_promos_images(data: dict) -> bool:
+    """
+    Scans public/img/promos/<promo_slug>/ subfolders (and flat files),
+    optimizes all photos to <=1400px HD, and updates or creates promotion
+    cards with multi-photo galleries in integrantes_historicos.
+    """
+    if not IMG_PROMOS_DIR.exists():
         return False
 
     changed = False
     promos = data.setdefault("integrantes_historicos", [])
 
-    for p in img_files:
-        if optimize_image_hd(p):
-            changed = True
+    # 1. Subfolder-based promos (supports multiple groups per year & multi-photo galleries)
+    subdirs = sorted([d for d in IMG_PROMOS_DIR.iterdir() if d.is_dir()])
+    for subdir in subdirs:
+        promo_id = clean_slug(subdir.name)
+        imgs = sorted([p for p in subdir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS])
+        if not imgs:
+            continue
 
-        m_year = re.search(r'(20[2-3]\d)', p.stem)
-        year = m_year.group(1) if m_year else None
-        rel_foto = f"img/promos/{p.name}"
+        for p in imgs:
+            if optimize_image_hd(p):
+                changed = True
 
-        # Optional .txt description file matching stem or year
-        custom_desc = None
-        for txt_cand in [p.with_suffix(".txt"), IMG_PROMOS_DIR / f"{year}.txt" if year else None]:
-            if txt_cand and txt_cand.exists():
-                custom_desc = txt_cand.read_text(encoding="utf-8").strip()
+        # Pick cover: portada.* if present, else first image alphabetically
+        cover = next((p for p in imgs if clean_slug(p.stem) == "portada"), imgs[0])
+        rel_cover = f"img/promos/{subdir.name}/{cover.name}"
+        rel_fotos = [f"img/promos/{subdir.name}/{p.name}" for p in imgs]
+        # Ensure cover is first in gallery
+        if rel_cover in rel_fotos:
+            rel_fotos.remove(rel_cover)
+        rel_fotos.insert(0, rel_cover)
+
+        info = {}
+        for txt_name in ("info.txt", "descripcion.txt"):
+            txt_p = subdir / txt_name
+            if txt_p.exists():
+                info = parse_promo_info_txt(txt_p)
                 break
 
-        # Find existing promo by year
-        matched_promo = None
-        if year:
-            for item in promos:
-                if year in item.get("nombre", "") or year in item.get("periodo", ""):
-                    matched_promo = item
-                    break
+        m_year = re.search(r'(20[2-3]\d)', subdir.name)
+        year = m_year.group(1) if m_year else str(datetime.now().year)
 
-        if matched_promo:
-            if matched_promo.get("foto") != rel_foto:
-                matched_promo["foto"] = rel_foto
-                print(f"[OK] Updated promo photo '{rel_foto}' -> '{matched_promo['nombre']}'")
+        # Match by exact id first, or legacy promo without id matching year (only if not claimed)
+        matched = next((item for item in promos if item.get("id") == promo_id), None)
+        if not matched:
+            matched = next(
+                (item for item in promos if not item.get("id") and (year in item.get("nombre", "") or year in item.get("periodo", ""))),
+                None
+            )
+
+        if matched:
+            if matched.get("id") != promo_id:
+                matched["id"] = promo_id
                 changed = True
-            if custom_desc and matched_promo.get("descripcion") != custom_desc:
-                matched_promo["descripcion"] = custom_desc
+            if matched.get("foto") != rel_cover:
+                matched["foto"] = rel_cover
                 changed = True
+            if matched.get("fotos") != rel_fotos:
+                matched["fotos"] = rel_fotos
+                changed = True
+            for k in ("nombre", "periodo", "descripcion"):
+                if info.get(k) and matched.get(k) != info[k]:
+                    matched[k] = info[k]
+                    changed = True
+            if changed:
+                print(f"[OK] Synced promo '{matched['nombre']}' ({len(rel_fotos)} photo(s))")
         else:
-            # Create new promo card
-            label_title = f"Elenco Promoción {year}" if year else p.stem.replace("_", " ").replace("-", " ").title()
-            periodo_str = year if year else str(datetime.now().year)
-            desc_str = custom_desc or f"Integrantes del Taller de Teatro & Creación Escénica de la Promoción {periodo_str} del COAR Amazonas."
+            pretty_name = info.get("nombre") or f"Elenco {subdir.name.replace('_', ' ').replace('-', ' ').title()}"
             new_promo = {
-                "nombre": label_title,
-                "periodo": periodo_str,
-                "descripcion": desc_str,
-                "foto": rel_foto
+                "id": promo_id,
+                "nombre": pretty_name,
+                "periodo": info.get("periodo") or year,
+                "descripcion": info.get("descripcion") or f"Integrantes del Taller de Teatro & Creación Escénica ({year}) del COAR Amazonas.",
+                "foto": rel_cover,
+                "fotos": rel_fotos
             }
             promos.insert(0, new_promo)
-            print(f"[OK] Created new promo card: '{label_title}' with photo '{rel_foto}'")
+            print(f"[OK] Created new promo card: '{pretty_name}' ({len(rel_fotos)} photo(s))")
+            changed = True
+
+    # 2. Legacy flat files fallback (public/img/promos/2027.jpg)
+    flat_imgs = sorted([p for p in IMG_PROMOS_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS])
+    for p in flat_imgs:
+        if optimize_image_hd(p):
+            changed = True
+        m_year = re.search(r'(20[2-3]\d)', p.stem)
+        year = m_year.group(1) if m_year else None
+        promo_id = clean_slug(p.stem)
+        rel_foto = f"img/promos/{p.name}"
+        matched = next((item for item in promos if item.get("id") == promo_id or (year and not item.get("id") and (year in item.get("nombre", "") or year in item.get("periodo", "")))), None)
+        if matched:
+            if matched.get("foto") != rel_foto:
+                matched["foto"] = rel_foto
+                matched["fotos"] = [rel_foto]
+                changed = True
+        else:
+            promos.insert(0, {
+                "id": promo_id,
+                "nombre": f"Elenco Promoción {year}" if year else p.stem.replace("_", " ").title(),
+                "periodo": year or str(datetime.now().year),
+                "descripcion": f"Integrantes del Taller de Teatro & Creación Escénica de la Promoción {year or ''} del COAR Amazonas.",
+                "foto": rel_foto,
+                "fotos": [rel_foto]
+            })
             changed = True
 
     return changed
 
 def ejecutar_baja(target: str, data: dict) -> bool:
-    """Removes an obra, promo, or image from catalog and deletes its file if found."""
-    target_clean = clean_slug(re.sub(r'^(?:baja|eliminar|quitar)[\-_\s]*', '', target, flags=re.IGNORECASE))
-    print(f"[INFO] Processing baja for: '{target}' (clean: '{target_clean}')")
+    """Removes an obra, promo, promo photo, or image from catalog and deletes its file if found."""
+    import shutil
+    raw_target = target.strip().replace("\\", "/").lstrip("/")
     changed = False
+
+    # Scoped path support from Mirror Sync: promos/<slug>, promos/<slug>/<file>, obras/<file>, libretos/<file>, identidad/<file>
+    if "/" in raw_target:
+        parts = [clean_slug(x) if i < len(raw_target.split("/")) - 1 else x for i, x in enumerate(raw_target.split("/"))]
+        scope = parts[0]
+
+        if scope == "promos" and len(parts) == 2:
+            promo_slug = clean_slug(parts[1])
+            promo_dir = IMG_PROMOS_DIR / promo_slug
+            if promo_dir.exists() and promo_dir.is_dir():
+                shutil.rmtree(promo_dir)
+                print(f"[OK] Deleted promo folder: promos/{promo_slug}")
+                changed = True
+            promos = data.get("integrantes_historicos", [])
+            for item in list(promos):
+                if item.get("id") == promo_slug or promo_slug in clean_slug(item.get("nombre", "")):
+                    promos.remove(item)
+                    print(f"[OK] Removed promo card: '{item['nombre']}'")
+                    changed = True
+            return changed
+
+        if scope == "promos" and len(parts) >= 3:
+            promo_slug = clean_slug(parts[1])
+            file_name = parts[2]
+            file_path = IMG_PROMOS_DIR / promo_slug / file_name
+            if file_path.exists() and file_path.is_file():
+                file_path.unlink()
+                print(f"[OK] Deleted promo photo: promos/{promo_slug}/{file_name}")
+                changed = True
+            rel = f"img/promos/{promo_slug}/{file_name}"
+            promos = data.get("integrantes_historicos", [])
+            for item in list(promos):
+                if item.get("id") == promo_slug or rel == item.get("foto") or rel in item.get("fotos", []):
+                    remaining = [f for f in item.get("fotos", []) if f != rel]
+                    if remaining:
+                        item["fotos"] = remaining
+                        if item.get("foto") == rel:
+                            item["foto"] = remaining[0]
+                    else:
+                        promos.remove(item)
+                        print(f"[OK] Removed empty promo card: '{item['nombre']}'")
+                    changed = True
+            return changed
+
+        if scope == "identidad":
+            file_path = IMG_IDENTIDAD_DIR / parts[1]
+            if file_path.exists() and file_path.is_file():
+                file_path.unlink()
+                print(f"[OK] Deleted identity staging file: {parts[1]}")
+                changed = True
+            return changed
+
+        if scope == "obras":
+            raw_target = Path(parts[1]).stem
+
+        if scope == "libretos":
+            raw_target = Path(parts[1]).stem
+
+    target_clean = clean_slug(re.sub(r'^(?:baja|eliminar|quitar)[\-_\s]*', '', raw_target, flags=re.IGNORECASE))
+    print(f"[INFO] Processing baja for: '{target}' (clean: '{target_clean}')")
 
     # 1. Check if target matches an image in public/img/obras/ or public/img/promos/
     for img_dir in [IMG_OBRAS_DIR, IMG_PROMOS_DIR]:
@@ -488,14 +646,13 @@ def ejecutar_baja(target: str, data: dict) -> bool:
                 p.unlink()
                 print(f"[OK] Deleted image file: {rel}")
                 changed = True
-                # Clean references in obras.json
                 for o in data.get("obras", []):
                     if o.get("portada") == rel:
                         o["portada"] = DEFAULT_COVERS[0]
                     if rel in o.get("fotos_escena", []):
                         o["fotos_escena"] = [f for f in o["fotos_escena"] if f != rel] or DEFAULT_COVERS[:2]
 
-    # 2. Check if target matches a promo card (e.g. 'promo-2027' or '2027')
+    # 2. Check if target matches a promo card
     m_year = re.search(r'(20[2-3]\d)', target_clean)
     if m_year and ("promo" in target_clean or target_clean == m_year.group(1)):
         year = m_year.group(1)
@@ -599,6 +756,8 @@ def main():
         if sync_obras_images(data):
             changed = True
         if sync_promos_images(data):
+            changed = True
+        if sync_identity_assets():
             changed = True
 
     if changed:
