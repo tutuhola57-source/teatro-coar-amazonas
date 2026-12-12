@@ -280,7 +280,7 @@ def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
                             continue
                         seen_hashes.add(md5)
                         idx = len(saved_paths)
-                        if idx >= 6:
+                        if idx >= 10:
                             break
                         out_name = f"{slug}.jpg" if idx == 0 else f"{slug}-{idx}.jpg"
                         out_path = IMG_OBRAS_DIR / out_name
@@ -290,7 +290,7 @@ def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
                         saved_paths.append(f"img/obras/{out_name}")
                 except Exception:
                     continue
-            if len(saved_paths) >= 6:
+            if len(saved_paths) >= 10:
                 break
     except Exception as e:
         print(f"[WARN] Could not inspect embedded PDF images in {pdf_path.name}: {e}")
@@ -504,11 +504,16 @@ def sync_promos_images(data: dict) -> bool:
         m_year = re.search(r'(20[2-3]\d)', subdir.name)
         year = m_year.group(1) if m_year else str(datetime.now().year)
 
-        # Match by exact id first, or legacy promo without id matching year (only if not claimed)
+        # Match by exact id first, or legacy promo without id matching year in NOMBRE first (avoids '2024 - 2025' collision)
         matched = next((item for item in promos if item.get("id") == promo_id), None)
         if not matched:
             matched = next(
-                (item for item in promos if not item.get("id") and (year in item.get("nombre", "") or year in item.get("periodo", ""))),
+                (item for item in promos if not item.get("id") and year in item.get("nombre", "")),
+                None
+            )
+        if not matched:
+            matched = next(
+                (item for item in promos if not item.get("id") and year in item.get("periodo", "")),
                 None
             )
 

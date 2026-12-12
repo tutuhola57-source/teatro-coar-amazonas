@@ -10,11 +10,10 @@
  * - Para ELIMINAR de la web: Simplemente borra el archivo (o subcarpeta) directamente en Drive.
  *   (Si borras algo por error, Google Drive lo conserva 30 días en la Papelera).
  *
- * 4 CARPETAS ESPEJO:
- * 1. 01_Obras_Y_Libretos_PDF      -> PDFs de libretos (public/libretos/)
- * 2. 02_Portadas_Y_Escenas        -> Portadas (<obra>.jpg) y escenas (<obra>_1.jpg)
- * 3. 03_Fotos_Promociones         -> Subcarpetas por elenco (ej. 2026_Elenco_4to/ con N fotos)
- * 4. 04_Banners_Y_Retrato_Asesor  -> banner-principal.* y retrato-asesor.*
+ * 3 CARPETAS ESPEJO:
+ * 1. 01_Obras_Y_Libretos_PDF      -> PDFs de libretos (incluyen sus fotos/escenas adentro)
+ * 2. 03_Fotos_Promociones         -> Subcarpetas por elenco (ej. 2026_Elenco_4to/ con N fotos)
+ * 3. 04_Banners_Y_Retrato_Asesor  -> banner-principal.* y retrato-asesor.*
  * ==============================================================================================
  */
 
@@ -26,7 +25,6 @@ const GITHUB_BRANCH = "main";
 const PARENT_FOLDER_NAME = "Teatro_COAR_Buzon";
 
 const FOLDER_PDFS = "01_Obras_Y_Libretos_PDF";
-const FOLDER_PORTADAS = "02_Portadas_Y_Escenas";
 const FOLDER_PROMOS = "03_Fotos_Promociones";
 const FOLDER_IDENTIDAD = "04_Banners_Y_Retrato_Asesor";
 
@@ -83,10 +81,9 @@ function sincronizarBuzonTeatro() {
     state = bootstrapEstadoDesdeGitHub(carpetas);
   }
 
-  // 1. Escanear estado actual de las 4 carpetas en Drive
+  // 1. Escanear estado actual de las 3 carpetas en Drive
   const current = {};
   escanearCarpetaPlana(carpetas.pdfs, "libretos", [".pdf"], current);
-  escanearCarpetaPlana(carpetas.portadas, "obras", [".jpg", ".jpeg", ".png", ".webp"], current);
   escanearCarpetaPromos(carpetas.promos, current);
   escanearCarpetaPlana(carpetas.identidad, "identidad", [".jpg", ".jpeg", ".png", ".webp"], current);
 
@@ -115,7 +112,7 @@ function sincronizarBuzonTeatro() {
   }
 
   // 3. Detectar archivos o subcarpetas ELIMINADOS de Drive (con Guardia Anti-Wipe)
-  const scopes = ["libretos", "obras", "promos", "identidad"];
+  const scopes = ["libretos", "promos", "identidad"];
   const removedTargets = [];
 
   for (let s = 0; s < scopes.length; s++) {
@@ -249,13 +246,11 @@ function escanearCarpetaPromos(folderPromos, outMap) {
 function bootstrapEstadoDesdeGitHub(carpetas) {
   const current = {};
   escanearCarpetaPlana(carpetas.pdfs, "libretos", [".pdf"], current);
-  escanearCarpetaPlana(carpetas.portadas, "obras", [".jpg", ".jpeg", ".png", ".webp"], current);
   escanearCarpetaPromos(carpetas.promos, current);
   escanearCarpetaPlana(carpetas.identidad, "identidad", [".jpg", ".jpeg", ".png", ".webp"], current);
 
   const githubFiles = {};
   listarArchivosGitHub("public/libretos", githubFiles);
-  listarArchivosGitHub("public/img/obras", githubFiles);
   listarArchivosGitHub("public/img/promos", githubFiles);
   listarArchivosGitHub("public/img/identidad", githubFiles);
 
@@ -393,7 +388,6 @@ function obtenerOCrearEstructuraEspejo() {
   return {
     root: rootFolder,
     pdfs: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PDFS),
-    portadas: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PORTADAS),
     promos: obtenerOCrearSubcarpeta(rootFolder, FOLDER_PROMOS),
     identidad: obtenerOCrearSubcarpeta(rootFolder, FOLDER_IDENTIDAD)
   };

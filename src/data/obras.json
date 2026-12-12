@@ -12,99 +12,6 @@
   },
   "obras": [
     {
-      "id": "bodas-de-sangre",
-      "titulo": "Taller de Teatro - Documento Oficial de Muestra",
-      "autor": "Elenco de Teatro • COAR Amazonas",
-      "anio": "2026",
-      "grado": "4.° y 5.° de Secundaria",
-      "genero": "Drama / Creación Colectiva",
-      "duracion": "15 min",
-      "sinopsis": "Puesta en escena y texto dramático de 'Taller de Teatro - Documento Oficial de Muestra', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
-      "portada": "img/obras/bodas-de-sangre.jpg",
-      "fotos_escena": [
-        "img/obras/bodas-de-sangre.jpg"
-      ],
-      "pdf_libreto": "libretos/bodas-de-sangre.pdf",
-      "pdf_tamano": "Libreto PDF (0 KB)",
-      "reparto": [
-        {
-          "personaje": "Rol Principal 1",
-          "actor": "Elenco COAR Amazonas"
-        },
-        {
-          "personaje": "Rol Principal 2",
-          "actor": "Elenco COAR Amazonas"
-        }
-      ],
-      "ficha_tecnica": {
-        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
-        "luces": "Esquema escolar de reflectores y contraluces",
-        "sonido": "Efectos sonoros y musicalización de escena"
-      }
-    },
-    {
-      "id": "el-sargento-canuto",
-      "titulo": "Taller de Teatro - Documento Oficial de Muestra",
-      "autor": "Elenco de Teatro • COAR Amazonas",
-      "anio": "2026",
-      "grado": "4.° y 5.° de Secundaria",
-      "genero": "Drama / Creación Colectiva",
-      "duracion": "15 min",
-      "sinopsis": "Puesta en escena y texto dramático de 'Taller de Teatro - Documento Oficial de Muestra', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
-      "portada": "img/obras/el-sargento-canuto.jpg",
-      "fotos_escena": [
-        "img/obras/el-sargento-canuto.jpg"
-      ],
-      "pdf_libreto": "libretos/el-sargento-canuto.pdf",
-      "pdf_tamano": "Libreto PDF (0 KB)",
-      "reparto": [
-        {
-          "personaje": "Rol Principal 1",
-          "actor": "Elenco COAR Amazonas"
-        },
-        {
-          "personaje": "Rol Principal 2",
-          "actor": "Elenco COAR Amazonas"
-        }
-      ],
-      "ficha_tecnica": {
-        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
-        "luces": "Esquema escolar de reflectores y contraluces",
-        "sonido": "Efectos sonoros y musicalización de escena"
-      }
-    },
-    {
-      "id": "dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2",
-      "titulo": "Diseño Metodológico Para El Aprendizaje N° 08",
-      "autor": "Elenco de Teatro • COAR Amazonas",
-      "anio": "2023",
-      "grado": "4.° y 5.° de Secundaria",
-      "genero": "Drama / Creación Colectiva",
-      "duracion": "21 min",
-      "sinopsis": "Puesta en escena y texto dramático de 'Diseño Metodológico Para El Aprendizaje N° 08', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
-      "portada": "img/obras/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.jpg",
-      "fotos_escena": [
-        "img/obras/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.jpg"
-      ],
-      "pdf_libreto": "libretos/dmpa-08-4to-h-de-a-teologia-de-la-liberaci-n-2.pdf",
-      "pdf_tamano": "Libreto PDF (0.9 MB)",
-      "reparto": [
-        {
-          "personaje": "Rol Principal 1",
-          "actor": "Elenco COAR Amazonas"
-        },
-        {
-          "personaje": "Rol Principal 2",
-          "actor": "Elenco COAR Amazonas"
-        }
-      ],
-      "ficha_tecnica": {
-        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
-        "luces": "Esquema escolar de reflectores y contraluces",
-        "sonido": "Efectos sonoros y musicalización de escena"
-      }
-    },
-    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
@@ -173,7 +80,7 @@
         "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?auto=format&fit=crop&w=1000&q=80",
         "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1000&q=80"
       ],
-      "pdf_libreto": "#",
+      "pdf_libreto": "libretos/bodas-de-sangre.pdf",
       "pdf_tamano": "2.4 MB (Archivo)",
       "reparto": [
         {
@@ -217,7 +124,7 @@
         "https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80",
         "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1000&q=80"
       ],
-      "pdf_libreto": "#",
+      "pdf_libreto": "libretos/el-sargento-canuto.pdf",
       "pdf_tamano": "1.2 MB (Archivo)",
       "reparto": [
         {
@@ -247,7 +154,7 @@
   "integrantes_historicos": [
     {
       "id": "2026-elenco-4to-grado",
-      "nombre": "Elenco 2026 Elenco 4To Grado",
+      "nombre": "Elenco Promoción 2026 (4.° Grado)",
       "periodo": "2025 - Presente",
       "descripcion": "Elenco enfocado en dramaturgia original, teatro psicológico e investigación de dinámicas de encierro escolar ('Noche de Apagón').",
       "foto": "img/promos/2026-elenco-4to-grado/portada.jpg",
@@ -256,30 +163,24 @@
       ]
     },
     {
-      "nombre": "Elenco Promoción 2026 (4.° Grado)",
+      "id": "2025-elenco-5to-grado",
+      "nombre": "Elenco Promoción 2025 (5.° Grado)",
       "periodo": "2024 - 2025",
       "descripcion": "Montaje completo de 'Bodas de Sangre' y ejercicios de tragedia clásica con guitarra en vivo y declamación coral.",
       "foto": "img/promos/2025-elenco-5to-grado/portada.jpg",
-      "id": "2025-elenco-5to-grado",
       "fotos": [
         "img/promos/2025-elenco-5to-grado/portada.jpg"
       ]
     },
     {
-      "nombre": "Elenco Promoción 2025 (5.° Grado)",
-      "periodo": "2024",
-      "descripcion": "Iniciación escénica en comedia criolla peruana ('El Sargento Canuto'), trabajo corporal y control de respiración diafragmática.",
-      "foto": "img/promos/2024-semillero-3er-grado/portada.jpg",
       "id": "2024-semillero-3er-grado",
-      "fotos": [
-        "img/promos/2024-semillero-3er-grado/portada.jpg"
-      ]
-    },
-    {
       "nombre": "Semillero Teatral 2024 (3.° Grado)",
       "periodo": "2024",
       "descripcion": "Iniciación escénica en comedia criolla peruana ('El Sargento Canuto'), trabajo corporal y control de respiración diafragmática.",
-      "foto": "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=800&q=80"
+      "foto": "img/promos/2024-semillero-3er-grado/portada.jpg",
+      "fotos": [
+        "img/promos/2024-semillero-3er-grado/portada.jpg"
+      ]
     }
   ]
 }
