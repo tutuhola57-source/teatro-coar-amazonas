@@ -12,6 +12,37 @@
   },
   "obras": [
     {
+      "id": "bodas-de-sangre",
+      "titulo": "Taller de Teatro - Documento Oficial de Muestra",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2026",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "15 min",
+      "sinopsis": "Puesta en escena y texto dramático de 'Taller de Teatro - Documento Oficial de Muestra', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
+      "portada": "img/obras/bodas-de-sangre.jpg",
+      "fotos_escena": [
+        "img/obras/bodas-de-sangre.jpg"
+      ],
+      "pdf_libreto": "libretos/bodas-de-sangre.pdf",
+      "pdf_tamano": "Libreto PDF (0 KB)",
+      "reparto": [
+        {
+          "personaje": "Rol Principal 1",
+          "actor": "Elenco COAR Amazonas"
+        },
+        {
+          "personaje": "Rol Principal 2",
+          "actor": "Elenco COAR Amazonas"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "el-sargento-canuto",
       "titulo": "Taller de Teatro - Documento Oficial de Muestra",
       "autor": "Elenco de Teatro • COAR Amazonas",
@@ -20,11 +51,9 @@
       "genero": "Drama / Creación Colectiva",
       "duracion": "15 min",
       "sinopsis": "Puesta en escena y texto dramático de 'Taller de Teatro - Documento Oficial de Muestra', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
-      "portada": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+      "portada": "img/obras/el-sargento-canuto.jpg",
       "fotos_escena": [
-        "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1469488865564-c2de10f69f96?auto=format&fit=crop&w=1000&q=80",
-        "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80"
+        "img/obras/el-sargento-canuto.jpg"
       ],
       "pdf_libreto": "libretos/el-sargento-canuto.pdf",
       "pdf_tamano": "Libreto PDF (0 KB)",
@@ -217,16 +246,34 @@
   ],
   "integrantes_historicos": [
     {
-      "nombre": "Elenco Promoción 2026 (4.° Grado)",
+      "id": "2026-elenco-4to-grado",
+      "nombre": "Elenco 2026 Elenco 4To Grado",
       "periodo": "2025 - Presente",
       "descripcion": "Elenco enfocado en dramaturgia original, teatro psicológico e investigación de dinámicas de encierro escolar ('Noche de Apagón').",
-      "foto": "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80"
+      "foto": "img/promos/2026-elenco-4to-grado/portada.jpg",
+      "fotos": [
+        "img/promos/2026-elenco-4to-grado/portada.jpg"
+      ]
+    },
+    {
+      "nombre": "Elenco Promoción 2026 (4.° Grado)",
+      "periodo": "2024 - 2025",
+      "descripcion": "Montaje completo de 'Bodas de Sangre' y ejercicios de tragedia clásica con guitarra en vivo y declamación coral.",
+      "foto": "img/promos/2025-elenco-5to-grado/portada.jpg",
+      "id": "2025-elenco-5to-grado",
+      "fotos": [
+        "img/promos/2025-elenco-5to-grado/portada.jpg"
+      ]
     },
     {
       "nombre": "Elenco Promoción 2025 (5.° Grado)",
-      "periodo": "2024 - 2025",
-      "descripcion": "Montaje completo de 'Bodas de Sangre' y ejercicios de tragedia clásica con guitarra en vivo y declamación coral.",
-      "foto": "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=800&q=80"
+      "periodo": "2024",
+      "descripcion": "Iniciación escénica en comedia criolla peruana ('El Sargento Canuto'), trabajo corporal y control de respiración diafragmática.",
+      "foto": "img/promos/2024-semillero-3er-grado/portada.jpg",
+      "id": "2024-semillero-3er-grado",
+      "fotos": [
+        "img/promos/2024-semillero-3er-grado/portada.jpg"
+      ]
     },
     {
       "nombre": "Semillero Teatral 2024 (3.° Grado)",
