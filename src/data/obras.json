@@ -12,14 +12,69 @@
   },
   "obras": [
     {
-      "id": "teatro-el-eco-de-los-ausentes",
-      "titulo": "El Eco De Los Ausentes",
+      "id": "obra-01",
+      "titulo": "Noche de Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
       "anio": "2026",
       "grado": "4.° y 5.° de Secundaria",
       "genero": "Drama / Creación Colectiva",
+      "duracion": "33 min",
+      "sinopsis": "Puesta en escena de 'Noche de Apagón' (2026), montaje teatral desarrollado por estudiantes de 4.° y 5.° de Secundaria del COAR Amazonas con los personajes de MATEO El Brigadier, SOFÍA La Excelencia, LUCAS El Sarcasmo, VALERIA La Fricción y DANTE El Fantasma. Incluye libreto íntegro y acotaciones escénicas para ensayos.",
+      "portada": "img/obras/obra-01.jpg",
+      "fotos_escena": [
+        "img/obras/obra-01.jpg"
+      ],
+      "pdf_libreto": "libretos/obra-01.pdf",
+      "pdf_tamano": "Libreto PDF (39 KB)",
+      "reparto": [
+        {
+          "personaje": "MATEO El Brigadier",
+          "actor": "Frases cortas, sintaxis marcial, verbos en imperativo/futuro dictatorial. Tensión"
+        },
+        {
+          "personaje": "SOFÍA La Excelencia",
+          "actor": "Respiración clavicular cortada, taquifemia y repeticiones maniáticas. Canaliza el"
+        },
+        {
+          "personaje": "LUCAS El Sarcasmo",
+          "actor": "Arrastra vocales, ritmo sincopado e ironía punzante. Máscara de indiferencia que se"
+        },
+        {
+          "personaje": "VALERIA La Fricción",
+          "actor": "Voz física, cortante, invasiva. Postura corporal de ataque frontal. Corta diálogos"
+        },
+        {
+          "personaje": "DANTE El Fantasma",
+          "actor": "Voz pasiva y murmullos hacia adentro ('se cayó', 'no fui yo'). Habla mirando el piso, "
+        },
+        {
+          "personaje": "ISABEL La Raíz",
+          "actor": "Tempo lentísimo (Largo), graves profundos. Sus pausas pesan más que las palabras"
+        },
+        {
+          "personaje": "JOAQUÍN El Cálculo",
+          "actor": "Ametralladora matemática. Porcentajes exactos, estadísticas frías. Cree ciegamente"
+        },
+        {
+          "personaje": "CAMILA El Pegamento",
+          "actor": "Tono suplicante y conciliador. Plurales inclusivos ('chicos', 'vamos'). Ansiedad"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
+      "id": "teatro-el-eco-de-los-ausentes",
+      "titulo": "El Eco de los Ausentes",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2026",
+      "grado": "5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
       "duracion": "24 min",
-      "sinopsis": "Puesta en escena y texto dramático de 'El Eco De Los Ausentes', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
+      "sinopsis": "Puesta en escena de 'El Eco de los Ausentes' (2026), montaje teatral desarrollado por estudiantes de 5.° de Secundaria del COAR Amazonas con los personajes de Doña Meche, Lucho, Carmela, Raul y Elena. Incluye libreto íntegro y acotaciones escénicas para ensayos.",
       "portada": "img/obras/teatro-el-eco-de-los-ausentes.jpg",
       "fotos_escena": [
         "img/obras/teatro-el-eco-de-los-ausentes.jpg"
@@ -28,12 +83,24 @@
       "pdf_tamano": "Libreto PDF (0.2 MB)",
       "reparto": [
         {
-          "personaje": "Rol Principal 1",
-          "actor": "Elenco COAR Amazonas"
+          "personaje": "Doña Meche",
+          "actor": "Herrera Villegas, Ingrid Smart"
         },
         {
-          "personaje": "Rol Principal 2",
-          "actor": "Elenco COAR Amazonas"
+          "personaje": "Lucho",
+          "actor": "Mosqueda Diaz, Franklin Jheampier"
+        },
+        {
+          "personaje": "Carmela",
+          "actor": "Monsalve Matios, Heidy Mabel"
+        },
+        {
+          "personaje": "Raul",
+          "actor": "Saldaña Castro, Daniel Enrique"
+        },
+        {
+          "personaje": "Elena",
+          "actor": "Abanto Zamora, Fatima Guadalupe"
         }
       ],
       "ficha_tecnica": {
