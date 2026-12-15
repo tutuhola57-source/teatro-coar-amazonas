@@ -12,6 +12,37 @@
   },
   "obras": [
     {
+      "id": "teatro-el-eco-de-los-ausentes",
+      "titulo": "El Eco De Los Ausentes",
+      "autor": "Elenco de Teatro • COAR Amazonas",
+      "anio": "2026",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "24 min",
+      "sinopsis": "Puesta en escena y texto dramático de 'El Eco De Los Ausentes', adaptado y montado por los estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y acotaciones escénicas para ensayos.",
+      "portada": "img/obras/teatro-el-eco-de-los-ausentes.jpg",
+      "fotos_escena": [
+        "img/obras/teatro-el-eco-de-los-ausentes.jpg"
+      ],
+      "pdf_libreto": "libretos/teatro-el-eco-de-los-ausentes.pdf",
+      "pdf_tamano": "Libreto PDF (0.2 MB)",
+      "reparto": [
+        {
+          "personaje": "Rol Principal 1",
+          "actor": "Elenco COAR Amazonas"
+        },
+        {
+          "personaje": "Rol Principal 2",
+          "actor": "Elenco COAR Amazonas"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
