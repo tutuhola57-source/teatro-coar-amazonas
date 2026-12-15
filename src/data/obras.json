@@ -12,6 +12,45 @@
   },
   "obras": [
     {
+      "id": "la-luz-del-telon-prueba",
+      "titulo": "La Luz del Telón",
+      "autor": "Elenco Experimental  COAR Amazonas",
+      "anio": "2026",
+      "grado": "4.° y 5.° de Secundaria",
+      "genero": "Drama Escénico",
+      "duracion": "25 min",
+      "sinopsis": "Cinco estudiantes preparan el último ensayo general antes de la clausura anual en Chachapoyas.",
+      "portada": "img/obras/la-luz-del-telon-prueba.jpg",
+      "fotos_escena": [
+        "img/obras/la-luz-del-telon-prueba.jpg"
+      ],
+      "pdf_libreto": "libretos/la-luz-del-telon-prueba.pdf",
+      "pdf_tamano": "Libreto PDF (0.2 MB)",
+      "reparto": [
+        {
+          "personaje": "Lucía",
+          "actor": "Directora estudiantil de escena"
+        },
+        {
+          "personaje": "Mateo",
+          "actor": "Técnico de iluminación y sonido"
+        },
+        {
+          "personaje": "Valeria",
+          "actor": "Actriz principal del montaje"
+        },
+        {
+          "personaje": "Joaquín",
+          "actor": "Narrador y memoria del grupo"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "noche-de-apagon-acto-1",
       "titulo": "Noche De Apagón",
       "autor": "Elenco de Teatro • COAR Amazonas",
