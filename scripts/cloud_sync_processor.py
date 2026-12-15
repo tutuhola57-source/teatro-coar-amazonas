@@ -8,12 +8,16 @@ Executes both locally and in CI/CD (GitHub Actions Ubuntu runner).
 
 Capabilities:
 1. --sync-all:
-   - Scans 'public/libretos/*.pdf' against 'src/data/obras.json' and extracts metadata.
+   - Scans 'public/libretos/*.pdf' against 'src/data/obras.json', extracts metadata
+     (title, cast/reparto, grade, year, synopsis) and embedded images.
+   - Prunes orphan catalog entries whose PDF no longer exists in 'public/libretos/'.
    - Scans 'public/img/obras/*' to link cover ('<slug>.jpg') and scene photos ('<slug>_1.jpg', etc.),
      automatically optimizing images to <=1400px HD.
    - Scans 'public/img/promos/*' to update existing promotion group photos or create new promotion cards
-     by year (e.g. '2026.jpg', '2027.jpg', plus optional '<stem>.txt' description).
-2. --baja <target>: Unpublishes an obra, promo, or image by ID, slug, year, or title.
+     by year/folder (e.g. '2026-elenco-4to-grado/' with N photos + optional 'info.txt').
+   - Scans 'public/img/identidad/*' to update 'public/elenco-principal.png' and 'public/asesor-retrato.jpg'.
+2. --baja <target>: Unpublishes an obra, promo, promo photo, identity asset, or image,
+   removing all associated files and catalog entries cleanly.
 3. --index-file <file>: Targets a specific PDF inside 'public/libretos/'.
 """
 
@@ -21,6 +25,7 @@ import sys
 import re
 import io
 import json
+import shutil
 import hashlib
 import argparse
 from pathlib import Path
@@ -42,6 +47,8 @@ LIBRETOS_DIR = REPO_ROOT / "public" / "libretos"
 IMG_OBRAS_DIR = REPO_ROOT / "public" / "img" / "obras"
 IMG_PROMOS_DIR = REPO_ROOT / "public" / "img" / "promos"
 IMG_IDENTIDAD_DIR = REPO_ROOT / "public" / "img" / "identidad"
+PUBLIC_BANNER = REPO_ROOT / "public" / "elenco-principal.png"
+PUBLIC_RETRATO = REPO_ROOT / "public" / "asesor-retrato.jpg"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_IMG_DIM = 1400
@@ -52,6 +59,21 @@ DEFAULT_COVERS = [
     "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80",
     "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?auto=format&fit=crop&w=1000&q=80"
 ]
+
+SPANISH_MINOR_WORDS = {
+    "de", "del", "la", "las", "el", "los", "y", "e", "o", "u",
+    "en", "con", "por", "para", "a", "al", "sin", "sobre"
+}
+
+IGNORED_STAGE_TOKENS = {
+    "ACTO", "ESCENA", "TELON", "TELÓN", "AUDIO", "LUCES", "PAUSA",
+    "SILENCIO", "FINAL", "INICIO", "FONDO", "TITULO", "TÍTULO",
+    "AUTOR", "SINOPSIS", "GENERO", "GÉNERO", "DURACION", "DURACIÓN",
+    "PERSONAJES", "REPARTO", "NOTA", "ACOTACION", "ACOTACIÓN",
+    "MUSICA", "MÚSICA", "SONIDO", "CUADRO", "PRÓLOGO", "PROLOGO",
+    "EPÍLOGO", "EPILOGO", "FIN", "CORO", "TODOS", "VOZ", "VOCES"
+}
+
 
 def clean_slug(text: str) -> str:
     """Normalizes arbitrary text into a clean URL-safe slug."""
@@ -64,6 +86,38 @@ def clean_slug(text: str) -> str:
     text = re.sub(r'[ñ]', 'n', text)
     text = re.sub(r'[^a-z0-9]+', '-', text)
     return text.strip('-')
+
+
+def smart_title_es(text: str) -> str:
+    """Applies natural Spanish title casing (keeps articles/prepositions lowercase mid-title)."""
+    words = text.strip().split()
+    if not words:
+        return ""
+    result = []
+    after_colon = False
+    for idx, word in enumerate(words):
+        lower = word.lower()
+        if idx == 0 or after_colon or lower not in SPANISH_MINOR_WORDS:
+            result.append(word.capitalize())
+        else:
+            result.append(lower)
+        after_colon = word.endswith(":")
+    return " ".join(result)
+
+
+def format_actor_name(raw_actor: str) -> str:
+    """Normalizes ALL-CAPS student names (e.g. 'HERRERA VILLEGAS, Ingrid Smart') cleanly."""
+    cleaned = re.sub(r'^[\.…·•\-–—:\s]+|[\.…·•\-–—:\s]+$', '', raw_actor).strip()
+    if not cleaned:
+        return "Elenco COAR Amazonas"
+    parts = cleaned.split(",")
+    formatted_parts = []
+    for part in parts:
+        tokens = part.strip().split()
+        norm_tokens = [t.capitalize() if t.isupper() and len(t) > 1 else t for t in tokens]
+        formatted_parts.append(" ".join(norm_tokens))
+    return ", ".join(formatted_parts)
+
 
 def optimize_image_hd(img_path: Path) -> bool:
     """
@@ -107,6 +161,84 @@ def optimize_image_hd(img_path: Path) -> bool:
         print(f"[WARN] Could not optimize image {img_path.name}: {e}")
         return False
 
+
+def extract_reparto_from_text(first_pages_text: str, full_text: str) -> list:
+    """
+    Extracts character -> actor pairs from theatrical scripts supporting:
+    - Dot-leader cast lists ('Doña Meche…………HERRERA VILLEGAS, Ingrid Smart')
+    - Colon/dash cast lists ('SARGENTO CANUTO: Promoción 2024')
+    - Inline dialogue cues ('DOÑA MECHE: ¡Silencio!' or standalone 'MATEO')
+    """
+    reparto = []
+    seen_chars = set()
+
+    # 1. Explicit cast block (Personajes / Reparto / Dramatis Personae)
+    m_reparto_block = re.search(
+        r'(?:PERSONAJES|REPARTO|PARTITURAS?\s+VOCALES?|DRAMATIS\s+PERSONAE)\s*:?\s*([\s\S]*?)(?=(?:\n\s*(?:ACTO|ESCENA|CUADRO|PRÓLOGO|PROLOGO|UNIVERSO|PAUTA|GUION|SINOPSIS)\b|\n\s*[A-ZÁÉÍÓÚÑ]{3,20}\s*:|\n\n\n|$))',
+        first_pages_text,
+        re.IGNORECASE
+    )
+
+    if m_reparto_block:
+        block = m_reparto_block.group(1)
+        lines = [l.strip() for l in block.split('\n') if l.strip()]
+        for l in lines:
+            if re.match(r'^(?:ACTO|ESCENA|CUADRO)\b', l, re.IGNORECASE):
+                break
+            # Match dot-leaders (…… or ....), tabs, or explicit separators (: - – —)
+            m_p = re.match(
+                r'^(?:[-•*]\s*)?([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s\.\'\"()/]{1,35}?)\s*(?:[\.…·•\-–—]{3,}|\s*[:\-–—]\s*|\t+)\s*(.+)$',
+                l
+            )
+            if m_p:
+                raw_char = re.sub(r'[\.…·•\-–—:\s]+$', '', m_p.group(1)).strip()
+                raw_actor = m_p.group(2).strip()
+                if not raw_char or not raw_actor:
+                    continue
+                if raw_char.upper() in IGNORED_STAGE_TOKENS:
+                    continue
+                char_name = smart_title_es(raw_char) if raw_char.isupper() else raw_char
+                actor_name = format_actor_name(raw_actor)
+                key = clean_slug(char_name)
+                if key and key not in seen_chars:
+                    seen_chars.add(key)
+                    reparto.append({"personaje": char_name, "actor": actor_name})
+
+    # 2. Fallback: detect recurring characters from dialogue cues in full_text
+    if not reparto and full_text:
+        # Inline dialogue cues: "DOÑA MECHE: ¡Silencio!" or "LUCHO: ..."
+        inline_chars = re.findall(
+            r'(?:^|\n)\s*([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s]{1,22}?)\s*:',
+            full_text
+        )
+        # Standalone uppercase cues: "\nMATEO\n"
+        standalone_chars = re.findall(
+            r'\n\s*([A-ZÁÉÍÓÚÜÑ]{3,16})\s*\n',
+            full_text
+        )
+        combined = [c.strip() for c in (inline_chars + standalone_chars) if c.strip()]
+        common = Counter(combined).most_common(12)
+        for name, count in common:
+            upper_name = name.upper()
+            if count >= 2 and upper_name not in IGNORED_STAGE_TOKENS and len(upper_name.split()) <= 3:
+                char_name = smart_title_es(name)
+                key = clean_slug(char_name)
+                if key and key not in seen_chars:
+                    seen_chars.add(key)
+                    reparto.append({
+                        "personaje": char_name,
+                        "actor": f"Elenco COAR Amazonas ({char_name})"
+                    })
+
+    if not reparto:
+        reparto = [
+            {"personaje": "Rol Principal 1", "actor": "Elenco COAR Amazonas"},
+            {"personaje": "Rol Principal 2", "actor": "Elenco COAR Amazonas"}
+        ]
+
+    return reparto
+
+
 def extract_metadata_from_pdf(pdf_path: Path) -> dict:
     """Extracts theatrical catalog metadata from a PDF file."""
     try:
@@ -135,18 +267,23 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
     else:
         lines = [l.strip() for l in first_pages_text.split('\n') if l.strip()]
         for l in lines[:5]:
-            if 4 <= len(l) <= 60 and not re.search(r'(?:COAR|COLEGIO|MINEDU|MINISTERIO|PÁGINA|ACTO|ESCENA)', l, re.IGNORECASE):
-                if l.isupper() or ":" in l or len(l.split()) <= 8:
-                    titulo = l.title() if l.isupper() else l
+            # Strip trailing subtitle if PDF concatenated title + description on line 1
+            candidate = re.split(r'\s+(?:Esta obra|Obra de creación|Texto dramático|Adaptación)\b', l, maxsplit=1)[0].strip()
+            if 4 <= len(candidate) <= 65 and not re.search(r'(?:COAR|COLEGIO|MINEDU|MINISTERIO|PÁGINA|ACTO|ESCENA|PERSONAJES)', candidate, re.IGNORECASE):
+                if candidate.isupper() or ":" in candidate or len(candidate.split()) <= 8:
+                    titulo = smart_title_es(candidate) if candidate.isupper() else candidate
                     break
         if not titulo:
-            titulo = pdf_path.stem.replace('_', ' ').replace('-', ' ').title()
+            clean_stem = re.sub(r'^(?:teatro|libreto|obra)[\-_\s]+', '', pdf_path.stem, flags=re.IGNORECASE)
+            titulo = smart_title_es(clean_stem.replace('_', ' ').replace('-', ' '))
 
     # 2. Autor / Adaptación
     autor = "Elenco de Teatro • COAR Amazonas"
-    m_autor = re.search(r'(?:AUTOR|DRAMATURGIA|ADAPTACIÓN|DE|TEXTO DRAMÁTICO BASADO EN):\s*([^\n\r]+)', first_pages_text, re.IGNORECASE)
+    m_autor = re.search(r'(?:AUTOR|DRAMATURGIA|ADAPTACIÓN|TEXTO DRAMÁTICO BASADO EN):\s*([^\n\r]+)', first_pages_text, re.IGNORECASE)
     if m_autor:
         autor = m_autor.group(1).strip()
+    elif re.search(r'creación colectiva', first_pages_text, re.IGNORECASE):
+        autor = "Creación Colectiva • Elenco COAR Amazonas"
 
     # 3. Duración estimada
     duracion = f"{max(15, num_pages * 3)} min"
@@ -161,49 +298,39 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
         anio = m_anio.group(1)
 
     grado = "4.° y 5.° de Secundaria"
-    m_grado = re.search(r'(\d+[.°º]+\s*(?:y\s*\d+[.°º]+\s*)?(?:Grado|de Secundaria))', first_pages_text, re.IGNORECASE)
+    m_grado = re.search(r'(\d+)[.°ºtoer]+\s*(?:y\s*(\d+)[.°ºtoer]+\s*)?(?:Grado|de Secundaria)', first_pages_text, re.IGNORECASE)
     if m_grado:
-        grado = m_grado.group(1).strip()
+        if m_grado.group(2):
+            grado = f"{m_grado.group(1)}.° y {m_grado.group(2)}.° de Secundaria"
+        else:
+            grado = f"{m_grado.group(1)}.° de Secundaria"
 
     # 5. Detección de Personajes / Reparto
-    reparto = []
-    m_reparto_block = re.search(
-        r'(?:PERSONAJES|REPARTO|PARTITURAS? VOCALES?|DRAMATIS PERSONAE)[\s\S]*?(?=(?:\n\s*(?:ACTO|ESCENA|UNIVERSO|PAUTA|GUION)\b|\n\n\n|$))',
+    reparto = extract_reparto_from_text(first_pages_text, full_text)
+
+    # 6. Sinopsis argumental
+    m_sin = re.search(
+        r'(?:SINOPSIS|ARGUMENTO|RESUMEN):\s*([\s\S]*?)(?=\n\s*(?:PERSONAJES|REPARTO|ACTO|ESCENA|GÉNERO|DURACIÓN)\b|\n\n)',
         first_pages_text,
         re.IGNORECASE
     )
-    if m_reparto_block:
-        block = m_reparto_block.group(0)
-        lines = [l.strip() for l in block.split('\n') if l.strip()]
-        for l in lines:
-            m_p = re.match(r'^(?:[-•*]\s*)?([A-ZÁÉÍÓÚÑ]{3,20})\s*[:\-\—]\s*(.+)$', l)
-            if m_p:
-                reparto.append({"personaje": m_p.group(1).title(), "actor": m_p.group(2).strip()})
-
-    if not reparto and full_text:
-        dialogue_chars = re.findall(r'\n\s*([A-ZÁÉÍÓÚÑ]{3,14})\s*\n', full_text)
-        common = Counter(dialogue_chars).most_common(10)
-        ignored = {'ACTO', 'ESCENA', 'TELON', 'TELÓN', 'AUDIO', 'LUCES', 'PAUSA', 'SILENCIO', 'FINAL', 'INICIO', 'FONDO'}
-        for name, count in common:
-            if count >= 3 and name not in ignored:
-                reparto.append({"personaje": name.title(), "actor": f"Personaje Principal ({name.title()})"})
-
-    if not reparto:
-        reparto = [
-            {"personaje": "Rol Principal 1", "actor": "Elenco COAR Amazonas"},
-            {"personaje": "Rol Principal 2", "actor": "Elenco COAR Amazonas"}
-        ]
-
-    # 6. Sinopsis argumental
-    m_sin = re.search(r'(?:SINOPSIS|ARGUMENTO|RESUMEN):\s*([\s\S]*?)(?=\n\s*(?:PERSONAJES|REPARTO|ACTO|ESCENA|GÉNERO|DURACIÓN)\b|\n\n)', first_pages_text, re.IGNORECASE)
     if m_sin:
         sinopsis = " ".join(m_sin.group(1).split())
     else:
-        sinopsis = (
-            f"Puesta en escena y texto dramático de '{titulo}', adaptado y montado por los "
-            f"estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y "
-            f"acotaciones escénicas para ensayos."
-        )
+        char_names = [r["personaje"] for r in reparto if not r["personaje"].startswith("Rol Principal")][:5]
+        if char_names:
+            chars_str = ", ".join(char_names[:-1]) + f" y {char_names[-1]}" if len(char_names) > 1 else char_names[0]
+            sinopsis = (
+                f"Puesta en escena de '{titulo}' ({anio}), montaje teatral desarrollado por estudiantes de "
+                f"{grado} del COAR Amazonas con los personajes de {chars_str}. "
+                f"Incluye libreto íntegro y acotaciones escénicas para ensayos."
+            )
+        else:
+            sinopsis = (
+                f"Puesta en escena y texto dramático de '{titulo}', adaptado y montado por los "
+                f"estudiantes del Elenco de Teatro del COAR Amazonas. Libreto íntegro con partitura vocal y "
+                f"acotaciones escénicas para ensayos."
+            )
 
     # 7. Género
     genero = "Drama / Creación Colectiva"
@@ -214,7 +341,7 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
     slug = clean_slug(pdf_path.stem)
     try:
         file_size_mb = pdf_path.stat().st_size / (1024 * 1024)
-        tamano_str = f"{file_size_mb:.1f} MB" if file_size_mb >= 0.1 else f"{pdf_path.stat().st_size // 1024} KB"
+        tamano_str = f"{file_size_mb:.1f} MB" if file_size_mb >= 0.1 else f"{max(1, pdf_path.stat().st_size // 1024)} KB"
     except Exception:
         tamano_str = f"{num_pages} págs"
 
@@ -243,6 +370,7 @@ def extract_metadata_from_pdf(pdf_path: Path) -> dict:
         }
     }
 
+
 def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
     """
     Extracts embedded photos from a PDF into public/img/obras/ (with PyMuPDF
@@ -251,15 +379,14 @@ def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
     """
     IMG_OBRAS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Priority 1: Do not overwrite if advisor uploaded a manual cover in 04_Portadas_Y_Fotos_Obras
     existing_manual = [p for p in IMG_OBRAS_DIR.glob(f"{slug}.*") if p.suffix.lower() in IMAGE_EXTS]
     if existing_manual:
-        return []
+        return [f"img/obras/{existing_manual[0].name}"]
 
     saved_paths = []
     seen_hashes = set()
 
-    # Priority 2: Extract embedded images via pypdf + Pillow
+    # Priority 1: Extract embedded images via pypdf + Pillow
     try:
         from pypdf import PdfReader
         from PIL import Image
@@ -299,7 +426,7 @@ def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
         print(f"[IMG-PDF] Extracted {len(saved_paths)} embedded image(s) from {pdf_path.name}")
         return saved_paths
 
-    # Priority 3: Graphic cover-page fallback on page 1 via PyMuPDF
+    # Priority 2: Graphic cover-page fallback on page 1 via PyMuPDF
     try:
         import fitz
         from PIL import Image
@@ -323,19 +450,22 @@ def extract_images_from_pdf(pdf_path: Path, slug: str) -> list:
 
     return []
 
+
 def load_data() -> dict:
     if not DATA_JSON.exists():
         raise FileNotFoundError(f"Missing data file: {DATA_JSON}")
     with open(DATA_JSON, "r", encoding="utf-8") as f:
         return json.load(f)
 
+
 def save_data(data: dict):
     with open(DATA_JSON, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(f"[OK] Updated {DATA_JSON.relative_to(REPO_ROOT)}")
 
+
 def find_matching_obra(slug: str, obras: list):
-    """Matches an image slug against obra['id'] or clean_slug(obra['titulo'])."""
+    """Matches an image/PDF slug against obra['id'] or clean_slug(obra['titulo'])."""
     for o in obras:
         if o["id"] == slug or clean_slug(o["titulo"]) == slug:
             return o
@@ -344,6 +474,66 @@ def find_matching_obra(slug: str, obras: list):
         if slug in o["id"] or o["id"] in slug or slug in t_slug or t_slug in slug:
             return o
     return None
+
+
+def cleanup_obra_assets(obra: dict, remaining_obras: list):
+    """Deletes PDF and extracted/linked images of a removed obra if not shared with remaining obras."""
+    in_use_imgs = set()
+    for o in remaining_obras:
+        if o.get("portada"):
+            in_use_imgs.add(o["portada"])
+        for f in o.get("fotos_escena", []):
+            in_use_imgs.add(f)
+
+    # 1. Remove PDF file(s)
+    candidate_pdfs = {
+        LIBRETOS_DIR / f"{obra['id']}.pdf",
+        LIBRETOS_DIR / Path(obra.get("pdf_libreto", "")).name
+    }
+    for p in candidate_pdfs:
+        if p.exists() and p.is_file():
+            try:
+                p.unlink()
+                print(f"[OK] Deleted PDF file: {p.name}")
+            except Exception as e:
+                print(f"[WARN] Could not delete PDF {p.name}: {e}")
+
+    # 2. Remove referenced images in public/img/obras/
+    candidate_rel_imgs = set()
+    if obra.get("portada", "").startswith("img/obras/"):
+        candidate_rel_imgs.add(obra["portada"])
+    for rel in obra.get("fotos_escena", []):
+        if rel.startswith("img/obras/"):
+            candidate_rel_imgs.add(rel)
+
+    for rel in candidate_rel_imgs:
+        if rel in in_use_imgs:
+            continue
+        img_file = REPO_ROOT / "public" / rel
+        if img_file.exists() and img_file.is_file():
+            try:
+                img_file.unlink()
+                print(f"[OK] Deleted obra image: {rel}")
+            except Exception as e:
+                print(f"[WARN] Could not delete image {rel}: {e}")
+
+    # 3. Remove any residual <slug>.* or <slug>-<n>.* in public/img/obras/
+    if IMG_OBRAS_DIR.exists():
+        slug = obra["id"]
+        for p in list(IMG_OBRAS_DIR.iterdir()):
+            if not p.is_file():
+                continue
+            rel = f"img/obras/{p.name}"
+            if rel in in_use_imgs:
+                continue
+            stem_slug = clean_slug(p.stem)
+            if stem_slug == slug or re.match(rf'^{re.escape(slug)}-(?:escena-)?\d+$', stem_slug):
+                try:
+                    p.unlink()
+                    print(f"[OK] Deleted residual obra image: {rel}")
+                except Exception as e:
+                    print(f"[WARN] Could not delete residual image {rel}: {e}")
+
 
 def sync_obras_images(data: dict) -> bool:
     """
@@ -358,7 +548,7 @@ def sync_obras_images(data: dict) -> bool:
         return False
 
     changed = False
-    grouped = {}  # base_slug -> {"cover": Path|None, "scenes": [(idx, Path)]}
+    grouped = {}
 
     for p in img_files:
         if optimize_image_hd(p):
@@ -389,7 +579,6 @@ def sync_obras_images(data: dict) -> bool:
 
         if assets["scenes"]:
             scenes_sorted = [f"img/obras/{p.name}" for _, p in sorted(assets["scenes"], key=lambda x: x[0])]
-            # Include cover first if available and not already listed
             if assets["cover"]:
                 rel_cover = f"img/obras/{assets['cover'].name}"
                 if rel_cover not in scenes_sorted:
@@ -399,8 +588,6 @@ def sync_obras_images(data: dict) -> bool:
                 print(f"[OK] Linked {len(scenes_sorted)} scene photo(s) -> '{obra['titulo']}'")
                 changed = True
         elif assets["cover"]:
-            # If only a custom cover was uploaded and existing fotos_escena are still Unsplash placeholders,
-            # ensure cover appears in fotos_escena too
             rel_cover = f"img/obras/{assets['cover'].name}"
             current_scenes = obra.get("fotos_escena", [])
             if not current_scenes or all("unsplash.com" in s for s in current_scenes):
@@ -410,10 +597,11 @@ def sync_obras_images(data: dict) -> bool:
 
     return changed
 
+
 def sync_identity_assets() -> bool:
     """
     Processes banner and advisor portrait images in public/img/identidad/,
-    converting and optimizing them to public/elenco-principal.png and public/asesor-retrato.jpg.
+    deduplicating stale extensions and writing public/elenco-principal.png and public/asesor-retrato.jpg.
     """
     if not IMG_IDENTIDAD_DIR.exists():
         return False
@@ -421,45 +609,74 @@ def sync_identity_assets() -> bool:
     from PIL import Image, ImageOps
     changed = False
 
-    for p in sorted(IMG_IDENTIDAD_DIR.iterdir()):
+    banners = []
+    retratos = []
+    for p in IMG_IDENTIDAD_DIR.iterdir():
         if not p.is_file() or p.suffix.lower() not in IMAGE_EXTS:
             continue
         stem = clean_slug(p.stem)
+        if any(stem.startswith(pref) for pref in ("banner", "hero", "elenco-principal")):
+            banners.append(p)
+        elif any(stem.startswith(pref) for pref in ("retrato", "asesor")):
+            retratos.append(p)
+
+    # Keep only the most recently modified file per identity role
+    for group in (banners, retratos):
+        if len(group) > 1:
+            group.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            for stale in group[1:]:
+                stale.unlink()
+                print(f"[OK] Removed duplicate identity asset: {stale.name}")
+                changed = True
+
+    if banners:
+        p = banners[0]
         try:
-            if any(stem.startswith(pref) for pref in ("banner", "hero", "elenco-principal")):
-                dest = REPO_ROOT / "public" / "elenco-principal.png"
-                with Image.open(p) as im:
-                    im = ImageOps.exif_transpose(im).convert("RGB")
-                    if max(im.size) > 1920:
-                        im.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
-                    im.save(dest, "PNG", optimize=True)
-                print(f"[OK] Updated Hero banner from {p.name} -> public/elenco-principal.png")
-                changed = True
-            elif any(stem.startswith(pref) for pref in ("retrato", "asesor")):
-                dest = REPO_ROOT / "public" / "asesor-retrato.jpg"
-                with Image.open(p) as im:
-                    im = ImageOps.exif_transpose(im).convert("RGB")
-                    if max(im.size) > 1536:
-                        im.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
-                    im.save(dest, "JPEG", quality=92, subsampling=0, optimize=True)
-                print(f"[OK] Updated Advisor portrait from {p.name} -> public/asesor-retrato.jpg")
-                changed = True
+            with Image.open(p) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                if max(im.size) > 1920:
+                    im.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+                im.save(PUBLIC_BANNER, "PNG", optimize=True)
+            print(f"[OK] Updated Hero banner from {p.name} -> public/elenco-principal.png")
+            changed = True
         except Exception as e:
-            print(f"[WARN] Failed processing identity asset {p.name}: {e}")
+            print(f"[WARN] Failed processing banner {p.name}: {e}")
+
+    if retratos:
+        p = retratos[0]
+        try:
+            with Image.open(p) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                if max(im.size) > 1536:
+                    im.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
+                im.save(PUBLIC_RETRATO, "JPEG", quality=92, subsampling=0, optimize=True)
+            print(f"[OK] Updated Advisor portrait from {p.name} -> public/asesor-retrato.jpg")
+            changed = True
+        except Exception as e:
+            print(f"[WARN] Failed processing portrait {p.name}: {e}")
 
     return changed
+
 
 def parse_promo_info_txt(txt_path: Path) -> dict:
     """Parses optional info.txt inside a promo subfolder."""
     raw = txt_path.read_text(encoding="utf-8").strip()
     info = {}
-    for key, field in [("NOMBRE", "nombre"), ("TITULO", "nombre"), ("TÍTULO", "nombre"), ("PERIODO", "periodo"), ("DESCRIPCION", "descripcion"), ("DESCRIPCIÓN", "descripcion")]:
+    for key, field in [
+        ("NOMBRE", "nombre"),
+        ("TITULO", "nombre"),
+        ("TÍTULO", "nombre"),
+        ("PERIODO", "periodo"),
+        ("DESCRIPCION", "descripcion"),
+        ("DESCRIPCIÓN", "descripcion")
+    ]:
         m = re.search(rf'^{key}:\s*(.+)$', raw, re.IGNORECASE | re.MULTILINE)
         if m:
             info[field] = m.group(1).strip()
     if not info and raw:
         info["descripcion"] = raw
     return info
+
 
 def sync_promos_images(data: dict) -> bool:
     """
@@ -473,7 +690,6 @@ def sync_promos_images(data: dict) -> bool:
     changed = False
     promos = data.setdefault("integrantes_historicos", [])
 
-    # 1. Subfolder-based promos (supports multiple groups per year & multi-photo galleries)
     subdirs = sorted([d for d in IMG_PROMOS_DIR.iterdir() if d.is_dir()])
     for subdir in subdirs:
         promo_id = clean_slug(subdir.name)
@@ -485,11 +701,9 @@ def sync_promos_images(data: dict) -> bool:
             if optimize_image_hd(p):
                 changed = True
 
-        # Pick cover: portada.* if present, else first image alphabetically
         cover = next((p for p in imgs if clean_slug(p.stem) == "portada"), imgs[0])
         rel_cover = f"img/promos/{subdir.name}/{cover.name}"
         rel_fotos = [f"img/promos/{subdir.name}/{p.name}" for p in imgs]
-        # Ensure cover is first in gallery
         if rel_cover in rel_fotos:
             rel_fotos.remove(rel_cover)
         rel_fotos.insert(0, rel_cover)
@@ -504,7 +718,6 @@ def sync_promos_images(data: dict) -> bool:
         m_year = re.search(r'(20[2-3]\d)', subdir.name)
         year = m_year.group(1) if m_year else str(datetime.now().year)
 
-        # Match by exact id first, or legacy promo without id matching year in NOMBRE first (avoids '2024 - 2025' collision)
         matched = next((item for item in promos if item.get("id") == promo_id), None)
         if not matched:
             matched = next(
@@ -534,7 +747,7 @@ def sync_promos_images(data: dict) -> bool:
             if changed:
                 print(f"[OK] Synced promo '{matched['nombre']}' ({len(rel_fotos)} photo(s))")
         else:
-            pretty_name = info.get("nombre") or f"Elenco {subdir.name.replace('_', ' ').replace('-', ' ').title()}"
+            pretty_name = info.get("nombre") or f"Elenco {smart_title_es(subdir.name.replace('_', ' ').replace('-', ' '))}"
             new_promo = {
                 "id": promo_id,
                 "nombre": pretty_name,
@@ -547,7 +760,6 @@ def sync_promos_images(data: dict) -> bool:
             print(f"[OK] Created new promo card: '{pretty_name}' ({len(rel_fotos)} photo(s))")
             changed = True
 
-    # 2. Legacy flat files fallback (public/img/promos/2027.jpg)
     flat_imgs = sorted([p for p in IMG_PROMOS_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS])
     for p in flat_imgs:
         if optimize_image_hd(p):
@@ -556,7 +768,10 @@ def sync_promos_images(data: dict) -> bool:
         year = m_year.group(1) if m_year else None
         promo_id = clean_slug(p.stem)
         rel_foto = f"img/promos/{p.name}"
-        matched = next((item for item in promos if item.get("id") == promo_id or (year and not item.get("id") and (year in item.get("nombre", "") or year in item.get("periodo", "")))), None)
+        matched = next(
+            (item for item in promos if item.get("id") == promo_id or (year and not item.get("id") and (year in item.get("nombre", "") or year in item.get("periodo", "")))),
+            None
+        )
         if matched:
             if matched.get("foto") != rel_foto:
                 matched["foto"] = rel_foto
@@ -565,7 +780,7 @@ def sync_promos_images(data: dict) -> bool:
         else:
             promos.insert(0, {
                 "id": promo_id,
-                "nombre": f"Elenco Promoción {year}" if year else p.stem.replace("_", " ").title(),
+                "nombre": f"Elenco Promoción {year}" if year else smart_title_es(p.stem.replace("_", " ")),
                 "periodo": year or str(datetime.now().year),
                 "descripcion": f"Integrantes del Taller de Teatro & Creación Escénica de la Promoción {year or ''} del COAR Amazonas.",
                 "foto": rel_foto,
@@ -575,15 +790,15 @@ def sync_promos_images(data: dict) -> bool:
 
     return changed
 
+
 def ejecutar_baja(target: str, data: dict) -> bool:
-    """Removes an obra, promo, promo photo, or image from catalog and deletes its file if found."""
-    import shutil
+    """Removes an obra, promo, promo photo, identity asset, or image and deletes all associated files."""
     raw_target = target.strip().replace("\\", "/").lstrip("/")
     changed = False
 
-    # Scoped path support from Mirror Sync: promos/<slug>, promos/<slug>/<file>, obras/<file>, libretos/<file>, identidad/<file>
     if "/" in raw_target:
-        parts = [clean_slug(x) if i < len(raw_target.split("/")) - 1 else x for i, x in enumerate(raw_target.split("/"))]
+        raw_parts = raw_target.split("/")
+        parts = [clean_slug(x) if i < len(raw_parts) - 1 else x for i, x in enumerate(raw_parts)]
         scope = parts[0]
 
         if scope == "promos" and len(parts) == 2:
@@ -604,11 +819,13 @@ def ejecutar_baja(target: str, data: dict) -> bool:
         if scope == "promos" and len(parts) >= 3:
             promo_slug = clean_slug(parts[1])
             file_name = parts[2]
-            file_path = IMG_PROMOS_DIR / promo_slug / file_name
+            promo_dir = IMG_PROMOS_DIR / promo_slug
+            file_path = promo_dir / file_name
             if file_path.exists() and file_path.is_file():
                 file_path.unlink()
-                print(f"[OK] Deleted promo photo: promos/{promo_slug}/{file_name}")
+                print(f"[OK] Deleted promo file: promos/{promo_slug}/{file_name}")
                 changed = True
+
             rel = f"img/promos/{promo_slug}/{file_name}"
             promos = data.get("integrantes_historicos", [])
             for item in list(promos):
@@ -622,21 +839,66 @@ def ejecutar_baja(target: str, data: dict) -> bool:
                         promos.remove(item)
                         print(f"[OK] Removed empty promo card: '{item['nombre']}'")
                     changed = True
+
+            # Clean empty promo directory if no images left
+            if promo_dir.exists() and promo_dir.is_dir():
+                leftover_imgs = [p for p in promo_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+                if not leftover_imgs:
+                    shutil.rmtree(promo_dir)
+                    print(f"[OK] Removed empty promo directory: promos/{promo_slug}")
+                    changed = True
             return changed
 
         if scope == "identidad":
-            file_path = IMG_IDENTIDAD_DIR / parts[1]
+            file_name = parts[1]
+            file_path = IMG_IDENTIDAD_DIR / file_name
             if file_path.exists() and file_path.is_file():
                 file_path.unlink()
-                print(f"[OK] Deleted identity staging file: {parts[1]}")
+                print(f"[OK] Deleted identity staging file: {file_name}")
                 changed = True
+
+            # Also remove compiled public asset if no active file of that role remains
+            stem = clean_slug(Path(file_name).stem)
+            remaining_files = [p for p in IMG_IDENTIDAD_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS] if IMG_IDENTIDAD_DIR.exists() else []
+            if any(stem.startswith(pref) for pref in ("banner", "hero", "elenco-principal")):
+                has_other_banner = any(clean_slug(p.stem).startswith(("banner", "hero", "elenco-principal")) for p in remaining_files)
+                if not has_other_banner and PUBLIC_BANNER.exists():
+                    PUBLIC_BANNER.unlink()
+                    print("[OK] Removed compiled public/elenco-principal.png")
+                    changed = True
+            elif any(stem.startswith(pref) for pref in ("retrato", "asesor")):
+                has_other_retrato = any(clean_slug(p.stem).startswith(("retrato", "asesor")) for p in remaining_files)
+                if not has_other_retrato and PUBLIC_RETRATO.exists():
+                    PUBLIC_RETRATO.unlink()
+                    print("[OK] Removed compiled public/asesor-retrato.jpg")
+                    changed = True
             return changed
 
         if scope == "obras":
-            raw_target = Path(parts[1]).stem
+            file_name = parts[1]
+            img_path = IMG_OBRAS_DIR / file_name
+            if img_path.exists() and img_path.is_file():
+                rel = f"img/obras/{file_name}"
+                img_path.unlink()
+                print(f"[OK] Deleted obra image: {rel}")
+                changed = True
+                for o in data.get("obras", []):
+                    if rel in o.get("fotos_escena", []):
+                        o["fotos_escena"] = [f for f in o["fotos_escena"] if f != rel]
+                    if o.get("portada") == rel:
+                        o["portada"] = o["fotos_escena"][0] if o.get("fotos_escena") else DEFAULT_COVERS[0]
+                    if not o.get("fotos_escena"):
+                        o["fotos_escena"] = [o["portada"]]
+            return changed
 
         if scope == "libretos":
-            raw_target = Path(parts[1]).stem
+            pdf_name = parts[1]
+            direct_pdf = LIBRETOS_DIR / pdf_name
+            if direct_pdf.exists() and direct_pdf.is_file():
+                direct_pdf.unlink()
+                print(f"[OK] Deleted PDF file: {pdf_name}")
+                changed = True
+            raw_target = Path(pdf_name).stem
 
     target_clean = clean_slug(re.sub(r'^(?:baja|eliminar|quitar)[\-_\s]*', '', raw_target, flags=re.IGNORECASE))
     print(f"[INFO] Processing baja for: '{target}' (clean: '{target_clean}')")
@@ -668,33 +930,40 @@ def ejecutar_baja(target: str, data: dict) -> bool:
                 print(f"[OK] Removed promo card: '{item['nombre']}'")
                 changed = True
 
-    # 3. Check if target matches an obra
+    # 3. Check if target matches an obra (removes JSON entry + PDF + cover/scene images)
     found_obra = find_matching_obra(target_clean, data.get("obras", []))
     if found_obra and ("promo" not in target_clean):
         print(f"[OK] Removing from catalog: '{found_obra['titulo']}' (id: {found_obra['id']})")
         data["obras"].remove(found_obra)
+        cleanup_obra_assets(found_obra, data.get("obras", []))
         changed = True
-
-        candidate_pdfs = [
-            LIBRETOS_DIR / f"{found_obra['id']}.pdf",
-            LIBRETOS_DIR / Path(found_obra.get("pdf_libreto", "")).name
-        ]
-        for p in candidate_pdfs:
-            if p.exists() and p.is_file():
-                try:
-                    p.unlink()
-                    print(f"[OK] Deleted PDF file: {p.name}")
-                except Exception as e:
-                    print(f"[WARN] Could not delete PDF {p.name}: {e}")
 
     if not changed:
         print(f"[WARN] No catalog entry or image matched target: '{target}'")
 
     return changed
 
-def sync_catalog(data: dict, target_pdf: Path = None) -> bool:
-    """Scans public/libretos/*.pdf and ensures every PDF is indexed in obras.json."""
+
+def sync_catalog(data: dict, target_pdf: Path = None, prune_orphans: bool = True) -> bool:
+    """
+    Scans public/libretos/*.pdf, indexes new PDFs into obras.json, refreshes generic
+    reparto/covers when improved, and prunes entries whose PDF no longer exists on disk.
+    """
     LIBRETOS_DIR.mkdir(parents=True, exist_ok=True)
+    changed = False
+
+    # 1. Prune orphan catalog entries whose PDF is missing from public/libretos/
+    if prune_orphans and not target_pdf:
+        obras = data.get("obras", [])
+        for obra in list(obras):
+            rel_pdf = obra.get("pdf_libreto", "")
+            pdf_file = REPO_ROOT / "public" / rel_pdf if rel_pdf else (LIBRETOS_DIR / f"{obra['id']}.pdf")
+            if not pdf_file.exists():
+                print(f"[INFO] Pruning orphan obra without PDF on disk: '{obra['titulo']}' ({rel_pdf})")
+                obras.remove(obra)
+                cleanup_obra_assets(obra, obras)
+                changed = True
+
     existing_ids = {o["id"]: o for o in data.get("obras", [])}
     existing_pdfs = {Path(o.get("pdf_libreto", "")).name: o for o in data.get("obras", [])}
 
@@ -703,22 +972,32 @@ def sync_catalog(data: dict, target_pdf: Path = None) -> bool:
     else:
         pdf_files = sorted(list(LIBRETOS_DIR.glob("*.pdf")))
 
-    skipped_placeholders = {"obra-01.pdf", "obra-02.pdf", "obra-03.pdf"}
-    changed = False
-
     for pdf_path in pdf_files:
-        if pdf_path.name in skipped_placeholders and ("obra-02" in existing_ids or "obra-03" in existing_ids):
-            continue
-
         slug = clean_slug(pdf_path.stem)
         if slug in existing_ids or pdf_path.name in existing_pdfs:
             existing_obra = existing_ids.get(slug) or existing_pdfs.get(pdf_path.name)
-            if existing_obra and "unsplash.com" in existing_obra.get("portada", ""):
+            if not existing_obra:
+                continue
+
+            # Upgrade generic Unsplash cover if PDF has images
+            if "unsplash.com" in existing_obra.get("portada", ""):
                 extracted = extract_images_from_pdf(pdf_path, existing_obra["id"])
                 if extracted:
                     existing_obra["portada"] = extracted[0]
                     existing_obra["fotos_escena"] = extracted
                     print(f"[OK] Upgraded generic cover from PDF images -> '{existing_obra['titulo']}'")
+                    changed = True
+
+            # Upgrade fallback placeholder reparto ("Rol Principal 1") if parser now detects real cast
+            cur_rep = existing_obra.get("reparto", [])
+            if cur_rep and cur_rep[0].get("personaje") == "Rol Principal 1":
+                refreshed = extract_metadata_from_pdf(pdf_path)
+                if refreshed["reparto"] and refreshed["reparto"][0].get("personaje") != "Rol Principal 1":
+                    existing_obra["reparto"] = refreshed["reparto"]
+                    existing_obra["titulo"] = refreshed["titulo"]
+                    existing_obra["grado"] = refreshed["grado"]
+                    existing_obra["sinopsis"] = refreshed["sinopsis"]
+                    print(f"[OK] Upgraded cast & metadata -> '{existing_obra['titulo']}' ({len(refreshed['reparto'])} roles)")
                     changed = True
             continue
 
@@ -732,11 +1011,13 @@ def sync_catalog(data: dict, target_pdf: Path = None) -> bool:
 
     return changed
 
+
 def main():
     parser = argparse.ArgumentParser(description="Headless Cloud Sync Processor for Teatro COAR Amazonas")
     parser.add_argument("--sync-all", action="store_true", help="Sync all PDFs and images with obras.json")
     parser.add_argument("--baja", type=str, default="", help="Unpublish an obra, promo, or image by slug, ID, year, or title")
     parser.add_argument("--index-file", type=str, default="", help="Index a specific PDF file inside public/libretos/")
+    parser.add_argument("--no-prune", action="store_true", help="Skip pruning catalog entries missing their PDF on disk")
     args = parser.parse_args()
 
     data = load_data()
@@ -750,13 +1031,13 @@ def main():
     if args.index_file:
         target = LIBRETOS_DIR / args.index_file
         if target.exists():
-            if sync_catalog(data, target_pdf=target):
+            if sync_catalog(data, target_pdf=target, prune_orphans=False):
                 changed = True
         else:
             print(f"[ERROR] Target PDF file does not exist: {target}")
 
     if args.sync_all or (not args.baja and not args.index_file):
-        if sync_catalog(data):
+        if sync_catalog(data, prune_orphans=not args.no_prune):
             changed = True
         if sync_obras_images(data):
             changed = True
@@ -770,6 +1051,7 @@ def main():
         print("[SYNC_CHANGED] Changes detected and saved.")
     else:
         print("[NO_CHANGE] Catalog is already synchronized.")
+
 
 if __name__ == "__main__":
     main()
