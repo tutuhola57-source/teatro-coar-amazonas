@@ -12,6 +12,57 @@
   },
   "obras": [
     {
+      "id": "vidas-perdidas-o-liberadas-5to-b",
+      "titulo": "Vidas Perdidas o Liberadas",
+      "autor": "Creación Colectiva • Elenco COAR Amazonas",
+      "anio": "2026",
+      "grado": "5.° de Secundaria",
+      "genero": "Drama / Creación Colectiva",
+      "duracion": "78 min",
+      "sinopsis": "Puesta en escena de 'Vidas Perdidas o Liberadas' (2026), montaje teatral desarrollado por estudiantes de 5.° de Secundaria del COAR Amazonas con los personajes de Vera, Lía, Nico, Teo y Bruno. Incluye libreto íntegro y acotaciones escénicas para ensayos.",
+      "portada": "img/obras/vidas-perdidas-o-liberadas-5to-b.jpg",
+      "fotos_escena": [
+        "img/obras/vidas-perdidas-o-liberadas-5to-b.jpg"
+      ],
+      "pdf_libreto": "libretos/vidas-perdidas-o-liberadas-5to-b.pdf",
+      "pdf_tamano": "Libreto PDF (0.3 MB)",
+      "reparto": [
+        {
+          "personaje": "Vera",
+          "actor": "Elenco COAR Amazonas (Vera)"
+        },
+        {
+          "personaje": "Lía",
+          "actor": "Elenco COAR Amazonas (Lía)"
+        },
+        {
+          "personaje": "Nico",
+          "actor": "Elenco COAR Amazonas (Nico)"
+        },
+        {
+          "personaje": "Teo",
+          "actor": "Elenco COAR Amazonas (Teo)"
+        },
+        {
+          "personaje": "Bruno",
+          "actor": "Elenco COAR Amazonas (Bruno)"
+        },
+        {
+          "personaje": "Inés",
+          "actor": "Elenco COAR Amazonas (Inés)"
+        },
+        {
+          "personaje": "Alma",
+          "actor": "Elenco COAR Amazonas (Alma)"
+        }
+      ],
+      "ficha_tecnica": {
+        "direccion": "Profesor Asesor • Taller de Teatro COAR Amazonas",
+        "luces": "Esquema escolar de reflectores y contraluces",
+        "sonido": "Efectos sonoros y musicalización de escena"
+      }
+    },
+    {
       "id": "teatro-el-eco-de-los-ausentes",
       "titulo": "El Eco de los Ausentes",
       "autor": "Elenco de Teatro • COAR Amazonas",
